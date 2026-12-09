@@ -1498,13 +1498,25 @@ if (typeof module !== "undefined") module.exports = { Room, GameError, demoSongs
         clock: { "$id": { ".read": true, ".write": true } }
       }
     };
-    box.innerHTML = '<p class="muted">複製下面整段，貼到 Firebase 主控台 → Realtime Database → 規則，然後發布。你的 UID 已經填好了。</p><pre>' + esc(JSON.stringify(rules, null, 2)) + "</pre>";
+    var text = JSON.stringify(rules, null, 2);
+    box.innerHTML = '<p class="muted">按「複製規則」，到 Firebase 主控台 → Realtime Database → 規則，把原本的內容全部刪掉、貼上，然後按「發布」。你的 UID 已經填好了。</p><div class="row"><button class="primary small" id="copyRules">複製規則</button><span class="muted" id="copyState"></span></div><pre>' + esc(text) + "</pre>";
     box.style.display = "block";
+    $("copyRules").onclick = function () {
+      function done() { $("copyState").textContent = "已複製"; }
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done).catch(fallback); else fallback();
+      function fallback() {
+        var ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); done(); } catch (e) { $("copyState").textContent = "請長按下面的文字手動複製"; }
+        ta.remove();
+      }
+    };
   };
 
   // ── 曲庫 ──
   function load() {
-    return fb.loadSongs().then(function (list) { songs = list; renderList(); renderStats(); }).catch(function (e) { msg("formMsg", "讀取曲庫失敗：" + e.message); });
+    return fb.loadSongs().then(function (list) { songs = list; renderList(); renderStats(); msg("formMsg", ""); }).catch(function (e) {
+      msg("formMsg", /denied|401|403/i.test(e.message) ? "資料庫還沒有開放：請按上方「資料庫規則」，複製後貼到 Firebase 發布，再重新整理這一頁。" : "讀取曲庫失敗：" + e.message);
+    });
   }
   function renderStats() {
     var artists = {};
