@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音樂殺｜曲庫管理</title>
+<style>
+  :root { --bg: #14121f; --panel: #1f1c30; --panel2: #2a2640; --line: #3b3657; --ink: #f4f1ff; --mute: #a59fc4; --accent: #ff5d8f; --good: #3ddc97; --bad: #ff6b6b; --warn: #ffc857; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 26px; margin: 16px 0; } h1 span { color: var(--accent); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .card h2 { font-size: 16px; margin: 0 0 12px; color: var(--mute); }
+  label { display: block; font-size: 13px; color: var(--mute); margin: 8px 0 4px; }
+  input, select, textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: inherit; font-size: 15px; }
+  textarea { min-height: 70px; resize: vertical; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr 120px; gap: 10px; }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+  button { font: inherit; color: inherit; border: 1px solid var(--line); background: var(--panel2); border-radius: 10px; padding: 10px 16px; cursor: pointer; font-weight: 600; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #1a0f16; }
+  button.small { padding: 5px 10px; font-size: 13px; }
+  button:disabled { opacity: .4; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .muted { color: var(--mute); font-size: 13px; }
+  .msg { padding: 10px 12px; border-radius: 10px; margin-top: 10px; font-size: 14px; white-space: pre-wrap; }
+  .msg.ok { background: #1d3b33; color: var(--good); } .msg.err { background: #3d1820; color: var(--bad); }
+  a { color: #2ed1c4; }
+  .stats { display: flex; gap: 14px; flex-wrap: wrap; }
+  .stat b { font-size: 22px; display: block; }
+  .song { display: grid; grid-template-columns: 52px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .song img, .song .noart { width: 52px; height: 52px; border-radius: 8px; background: var(--panel2); object-fit: cover; }
+  .song .t { font-weight: 700; }
+  .song .ly { color: var(--mute); font-size: 13px; white-space: pre-wrap; margin: 4px 0; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--panel2); color: var(--mute); }
+  .badge.ok { background: #1d3b33; color: var(--good); }
+  .badge.warn { background: #3d3317; color: var(--warn); }
+  .d1 { color: var(--good); } .d2 { color: var(--warn); } .d3 { color: var(--bad); }
+  .results { display: grid; gap: 8px; margin-top: 10px; }
+  .res { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; padding: 8px; border-radius: 10px; background: var(--panel2); }
+  .res img { width: 44px; height: 44px; border-radius: 6px; }
+  .bar { height: 10px; border-radius: 99px; background: var(--panel2); overflow: hidden; margin: 12px 0; position: relative; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--good); }
+  .timeline { height: 34px; border-radius: 8px; background: var(--panel2); position: relative; margin: 12px 0; cursor: pointer; }
+  .timeline .cur { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); }
+  .timeline .stop { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+  .timeline .clip { position: absolute; top: 0; bottom: 0; background: rgba(255,93,143,.25); }
+  .big-t { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  pre { background: var(--panel2); padding: 10px; border-radius: 10px; overflow: auto; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>音樂<span>殺</span>｜曲庫管理</h1>
+  <p class="muted"><a href="./">← 回到遊戲</a></p>
+
+  <div class="card" id="login">
+    <h2>管理員登入</h2>
+    <p class="muted">用你在 Firebase 建立的管理員帳號登入。</p>
+    <input id="email" type="email" placeholder="電子郵件" autocomplete="username">
+    <input id="pw" type="password" placeholder="密碼" style="margin-top:8px" autocomplete="current-password">
+    <div class="row"><button class="primary" id="loginBtn">登入</button></div>
+    <div id="loginMsg"></div>
+  </div>
+
+  <div id="main" style="display:none">
+    <div class="card">
+      <h2>曲庫概況</h2>
+      <div class="stats" id="stats"></div>
+      <p class="muted">開局至少需要五首；接歌優先出「有試聽又設好停點」的題目；歌手對決只會抽到收錄三首以上的歌手。</p>
+      <div class="row"><button class="small" id="logoutBtn">登出</button><button class="small" id="rulesBtn">資料庫規則</button></div>
+      <div id="rulesBox" style="display:none"></div>
+    </div>
+
+    <div class="card" id="editCard">
+      <h2 id="formTitle">新增一題</h2>
+      <div class="grid">
+        <div><label>歌名</label><input id="f_title"></div>
+        <div><label>歌手</label><input id="f_artist" list="artists"></div>
+        <div><label>難度</label><select id="f_diff"><option value="1">簡單</option><option value="2" selected>中等</option><option value="3">困難</option></select></div>
+      </div>
+      <label>提示歌詞（出題時顯示，原曲會播到這句結束）</label><textarea id="f_prompt"></textarea>
+      <label>答案歌詞（玩家要接著唱的下一句）</label><textarea id="f_answer"></textarea>
+      <div class="row"><button id="searchBtn">🔍 查 Apple 試聽</button><span class="muted" id="pvState"></span></div>
+      <div class="results" id="results"></div>
+      <div class="row"><button class="primary" id="saveBtn">新增</button><button id="cancelEdit" style="display:none">取消編輯</button></div>
+      <div id="formMsg"></div>
+      <datalist id="artists"></datalist>
+    </div>
+
+    <div class="card" id="stopPanel" style="display:none">
+      <h2 id="stopTitle">設定停點</h2>
+      <p class="muted">播放原曲試聽，唱到「提示歌詞」最後一個字時按「停在這裡」。遊戲會播停點前 7 秒，然後停下來讓玩家接唱。</p>
+      <div class="msg ok" id="stopLyric"></div>
+      <div class="timeline" id="timeline"><div class="clip" id="tlClip"></div><div class="stop" id="tlStop"></div><div class="cur" id="tlCur"></div></div>
+      <div class="row"><span class="big-t" id="curT">0.0</span><span class="muted">秒　停點：<b id="stopT">未設定</b></span></div>
+      <div class="row">
+        <button id="playBtn">▶ 播放</button><button id="back2">−2 秒</button><button id="fwd05">+0.5 秒</button>
+        <button class="primary" id="markBtn">停在這裡</button><button id="tryBtn">試聽遊戲片段</button>
+      </div>
+      <div class="row"><button class="primary" id="stopSave">儲存停點</button><button id="stopClose">關閉</button></div>
+      <div id="stopMsg"></div>
+    </div>
+
+    <div class="card" id="recPanel" style="display:none">
+      <h2 id="recTitle">錄參考旋律</h2>
+      <p class="muted">照原曲的旋律唱「答案歌詞」這一段，用哼的也可以。沒錄也沒關係，這題第一次被判定唱對時會自動建立。</p>
+      <div class="msg ok" id="recLyric"></div>
+      <div class="bar"><i id="recLevel"></i></div>
+      <div class="row"><button class="primary" id="recBtn">開始錄音</button><button id="recCancel">取消</button><span class="muted" id="recState"></span></div>
+      <div id="recMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>從表格整批貼上</h2>
+      <p class="muted">從 Notion、Google 試算表、Numbers 或 Excel 複製，每列五欄（用 Tab 分隔）：歌名、歌手、難度（簡單／中等／困難）、提示歌詞、答案歌詞。第一列是標題列會自動略過；已經有同歌名、同歌手、同提示歌詞的題目會略過，不會重複。</p>
+      <textarea id="bulk" style="min-height:120px" placeholder="把表格整片貼在這裡"></textarea>
+      <div class="row"><button class="primary" id="importBtn">匯入</button><button id="exportBtn">匯出成表格</button><span class="muted" id="bulkCount"></span></div>
+      <div id="bulkMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>所有題目</h2>
+      <input id="search" placeholder="搜尋歌名或歌手">
+      <div class="row" style="margin-top:8px"><label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="onlyTodo" style="width:auto"> 只看還沒設好試聽或停點的題目</label></div>
+      <div id="list"></div>
+    </div>
+  </div>
+</div>
+<script src="config.js"></script>
+<script>/*@@SCRIPTS*/</script>
+</body>
+</html>

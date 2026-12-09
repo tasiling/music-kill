@@ -1,0 +1,2239 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>音樂殺 × 接歌</title>
+<meta name="theme-color" content="#14121f">
+<style>
+  :root {
+    --bg: #14121f; --panel: #1f1c30; --panel2: #2a2640; --line: #3b3657; --ink: #f4f1ff; --mute: #a59fc4;
+    --accent: #ff5d8f; --good: #3ddc97; --bad: #ff6b6b; --warn: #ffc857;
+    --c-music: #ff5d8f; --c-dodge: #4ea8ff; --c-peach: #ff9f6b; --c-duel: #a77bff; --c-grab: #ffc857; --c-singer: #2ed1c4;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  body { min-height: 100vh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  input, select { font: inherit; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 40px; margin: 24px 0 4px; letter-spacing: 4px; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--mute); margin: 0 0 24px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .card h2 { font-size: 16px; margin: 0 0 12px; color: var(--mute); font-weight: 600; }
+  .field { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); margin-bottom: 10px; font-size: 16px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 18px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); font-weight: 600; min-height: 46px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #1a0f16; }
+  .btn.good { background: var(--good); border-color: var(--good); color: #0b2018; }
+  .btn.bad { background: var(--bad); border-color: var(--bad); color: #2a0b0b; }
+  .btn.ghost { background: transparent; }
+  .btn.small { padding: 6px 12px; min-height: 34px; font-size: 14px; border-radius: 9px; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .row > .grow { flex: 1; }
+  .full { width: 100%; }
+  .muted { color: var(--mute); }
+  .small-t { font-size: 13px; }
+  a { color: var(--c-singer); }
+  .check { display: flex; gap: 8px; align-items: center; margin: 4px 0 12px; color: var(--mute); }
+  .check input { width: 20px; height: 20px; }
+
+  .topbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .pill { padding: 5px 12px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); font-size: 13px; }
+  .pill.warm { background: #1d3b33; border-color: var(--good); color: var(--good); }
+  .pill.heat { background: #3d3317; border-color: var(--warn); color: var(--warn); }
+  .pill.final { background: #3d1820; border-color: var(--bad); color: var(--bad); }
+  .conn { margin-left: auto; font-size: 12px; color: var(--mute); }
+  .conn.off { color: var(--bad); }
+
+  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .pl { background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; text-align: left; position: relative; }
+  .pl.turn { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,93,143,.18); }
+  .pl.dead { opacity: .4; }
+  .pl.pickable { border-color: var(--warn); border-style: dashed; animation: pulse 1.2s infinite; cursor: pointer; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(255,200,87,.25); } }
+  .pl .nm { font-weight: 700; font-size: 16px; display: flex; gap: 6px; align-items: center; }
+  .pl .hp { color: var(--accent); font-size: 18px; letter-spacing: 2px; margin: 4px 0 2px; }
+  .pl .meta { color: var(--mute); font-size: 12px; }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: var(--panel2); color: var(--mute); font-weight: 500; }
+  .tag.me { background: var(--c-singer); color: #062521; }
+  .tag.host { background: var(--warn); color: #2b2205; }
+
+  .stage { background: linear-gradient(160deg, #2a2047, #1f1c30); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-bottom: 14px; min-height: 120px; }
+  .stage .head { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+  .stage .desc { color: var(--mute); margin-bottom: 12px; }
+  .lyric { background: rgba(0,0,0,.25); border-radius: 12px; padding: 12px 14px; margin: 10px 0; font-size: 18px; line-height: 1.6; white-space: pre-wrap; }
+  .lyric .lb { display: block; font-size: 12px; color: var(--mute); margin-bottom: 4px; }
+  .lyric.answer { border: 1px dashed var(--warn); }
+  .opts { display: grid; gap: 8px; margin: 10px 0; }
+  .opt { text-align: left; padding: 12px 14px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .opt:not(:disabled):active { transform: scale(.98); }
+  .opt.used { text-decoration: line-through; opacity: .4; }
+  .opt .ti { font-weight: 700; font-size: 16px; }
+  .opt .ar { color: var(--mute); font-size: 13px; }
+  .diff { font-size: 11px; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+  .diff.d1 { background: #1d3b33; color: var(--good); } .diff.d2 { background: #3d3317; color: var(--warn); } .diff.d3 { background: #3d1820; color: var(--bad); }
+  .timer { height: 6px; background: var(--panel2); border-radius: 99px; overflow: hidden; margin: 10px 0 4px; }
+  .timer i { display: block; height: 100%; background: var(--accent); width: 100%; transition: width .25s linear; }
+  .timer-t { font-size: 12px; color: var(--mute); text-align: right; }
+
+  .hand-head { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 8px; gap: 8px; flex-wrap: wrap; }
+  .hand { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .hc { border-radius: 12px; padding: 10px 8px; min-height: 96px; text-align: left; background: var(--panel); border: 2px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+  .hc .cn { font-weight: 800; font-size: 16px; }
+  .hc .cd { font-size: 11px; color: var(--mute); line-height: 1.35; }
+  .hc.sel { transform: translateY(-4px); box-shadow: 0 6px 0 rgba(0,0,0,.35); }
+  .hc.music { border-color: var(--c-music); } .hc.music .cn { color: var(--c-music); }
+  .hc.dodge { border-color: var(--c-dodge); } .hc.dodge .cn { color: var(--c-dodge); }
+  .hc.peach { border-color: var(--c-peach); } .hc.peach .cn { color: var(--c-peach); }
+  .hc.duel { border-color: var(--c-duel); } .hc.duel .cn { color: var(--c-duel); }
+  .hc.grab { border-color: var(--c-grab); } .hc.grab .cn { color: var(--c-grab); }
+  .hc.singer { border-color: var(--c-singer); } .hc.singer .cn { color: var(--c-singer); }
+  .hc.sel.music { background: rgba(255,93,143,.15); } .hc.sel.dodge { background: rgba(78,168,255,.15); } .hc.sel.peach { background: rgba(255,159,107,.15); }
+  .hc.sel.duel { background: rgba(167,123,255,.15); } .hc.sel.grab { background: rgba(255,200,87,.15); } .hc.sel.singer { background: rgba(46,209,196,.15); }
+  .hc.discard-sel { border-style: dashed; opacity: .55; }
+
+  .log { font-size: 13px; color: var(--mute); max-height: 200px; overflow: auto; }
+  .log div { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+  details summary { cursor: pointer; color: var(--mute); font-size: 14px; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #000c; color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 15px; z-index: 50; max-width: 90vw; text-align: center; }
+  .overlay { position: fixed; inset: 0; background: rgba(10,8,18,.88); display: flex; align-items: center; justify-content: center; flex-direction: column; z-index: 40; text-align: center; padding: 24px; }
+  .overlay .big { font-size: 56px; font-weight: 900; letter-spacing: 6px; }
+  .overlay .big.warm { color: var(--good); } .overlay .big.heat { color: var(--warn); } .overlay .big.final { color: var(--bad); }
+  .overlay .small { color: var(--mute); margin-top: 8px; font-size: 18px; }
+  .lobby-code { font-size: 48px; font-weight: 900; letter-spacing: 10px; color: var(--accent); }
+  .list-pl { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .vote-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .meter { height: 10px; border-radius: 99px; background: var(--panel2); overflow: hidden; margin: 8px 0; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--good); transition: width .08s linear; }
+  .rec-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); margin-right: 6px; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .scores { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .score { padding: 6px 10px; border-radius: 10px; background: rgba(0,0,0,.25); font-size: 14px; }
+  .heard { font-size: 14px; color: var(--mute); margin: 6px 0; }
+  .bigbtn { width: 100%; min-height: 88px; font-size: 28px; font-weight: 900; border-radius: 18px; background: var(--accent); color: #1a0f16; letter-spacing: 4px; }
+  .bigbtn:disabled { background: var(--panel2); color: var(--mute); }
+  .board { display: grid; gap: 6px; margin: 10px 0; }
+  .board .r { display: flex; justify-content: space-between; padding: 8px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
+  .board .r.me { border-color: var(--c-singer); }
+  .board .r b { color: var(--warn); }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 10px; }
+  .seg button { padding: 8px 14px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); }
+  .seg button.on { background: var(--accent); border-color: var(--accent); color: #1a0f16; font-weight: 700; }
+  .reveal-title { font-size: 24px; font-weight: 900; margin: 6px 0; }
+  .gain { color: var(--good); font-weight: 700; }
+  .ranklist { text-align: left; min-width: 260px; margin: 16px 0; }
+  .ranklist div { display: flex; justify-content: space-between; gap: 20px; padding: 6px 0; font-size: 20px; border-bottom: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div id="app" class="wrap"></div>
+<div id="toast" class="toast" style="display:none"></div>
+<div id="banner" class="overlay" style="display:none"></div>
+<script src="config.js"></script>
+<script>
+// Firebase Realtime Database：用 REST 讀寫、用 EventSource 即時串流，不需要 SDK
+var FB = (function () {
+  function FB(base, apiKey) {
+    this.base = String(base || "").replace(/\/+$/, "");
+    this.apiKey = apiKey || "";
+    this.idToken = null;
+    this.offset = 0; // 伺服器時間 - 本機時間
+  }
+  var SV = { ".sv": "timestamp" };
+  FB.SV = SV;
+
+  FB.prototype.url = function (path) {
+    var u = this.base + "/" + String(path || "").replace(/^\/+/, "") + ".json";
+    return this.idToken ? u + "?auth=" + encodeURIComponent(this.idToken) : u;
+  };
+  FB.prototype.req = function (method, path, body) {
+    var opt = { method: method };
+    if (body !== undefined) { opt.body = JSON.stringify(body); opt.headers = { "content-type": "application/json" }; }
+    return fetch(this.url(path), opt).then(function (r) {
+      return r.text().then(function (t) {
+        var d = t ? JSON.parse(t) : null;
+        if (!r.ok) {
+          var msg = d && d.error ? String(d.error) : "HTTP " + r.status;
+          if (/permission/i.test(msg)) msg = "沒有權限（請確認資料庫規則或重新登入）";
+          throw new Error(msg);
+        }
+        return d;
+      });
+    });
+  };
+  FB.prototype.get = function (p) { return this.req("GET", p); };
+  FB.prototype.put = function (p, v) { return this.req("PUT", p, v); };
+  FB.prototype.patch = function (p, v) { return this.req("PATCH", p, v); };
+  FB.prototype.post = function (p, v) { return this.req("POST", p, v).then(function (d) { return d && d.name; }); };
+  FB.prototype.del = function (p) { return this.req("DELETE", p); };
+  FB.prototype.now = function () { return Date.now() + this.offset; };
+
+  // 校正伺服器時間：寫入伺服器時間戳，取往返中點
+  FB.prototype.syncClock = function (id) {
+    var self = this, t0 = Date.now();
+    return this.put("clock/" + id, SV).then(function (ts) {
+      var t1 = Date.now();
+      if (typeof ts === "number") self.offset = ts - (t0 + t1) / 2;
+      return self.offset;
+    }).catch(function () { return self.offset; });
+  };
+
+  function setAt(root, path, value) {
+    var parts = String(path || "/").split("/").filter(Boolean);
+    if (!parts.length) return value;
+    if (root === null || typeof root !== "object") root = {};
+    var obj = root;
+    for (var i = 0; i < parts.length - 1; i++) {
+      if (obj[parts[i]] === null || typeof obj[parts[i]] !== "object") obj[parts[i]] = {};
+      obj = obj[parts[i]];
+    }
+    var last = parts[parts.length - 1];
+    if (value === null) delete obj[last]; else obj[last] = value;
+    return root;
+  }
+
+  // 監聽一個路徑；cb(資料) 會在每次變動時呼叫。串流連不上就改成每秒查一次
+  FB.prototype.listen = function (path, cb) {
+    var self = this, data = null, es = null, poll = null, closed = false, fails = 0;
+    function emit() { try { cb(data); } catch (e) { console.error(e); } }
+    function startPolling() {
+      if (poll || closed) return;
+      var last = undefined;
+      poll = setInterval(function () {
+        self.get(path).then(function (d) {
+          var s = JSON.stringify(d);
+          if (s !== last) { last = s; data = d; emit(); }
+        }).catch(function () {});
+      }, 1000);
+    }
+    function open() {
+      if (closed) return;
+      if (typeof EventSource === "undefined") return startPolling();
+      try { es = new EventSource(self.url(path)); } catch (e) { return startPolling(); }
+      es.addEventListener("put", function (e) {
+        fails = 0;
+        var m = JSON.parse(e.data);
+        data = setAt(data, m.path, m.data);
+        emit();
+      });
+      es.addEventListener("patch", function (e) {
+        var m = JSON.parse(e.data);
+        for (var k in m.data) data = setAt(data, (m.path === "/" ? "" : m.path) + "/" + k, m.data[k]);
+        emit();
+      });
+      es.addEventListener("cancel", function () { es.close(); startPolling(); });
+      es.addEventListener("auth_revoked", function () { es.close(); setTimeout(open, 1000); });
+      es.onerror = function () {
+        fails++;
+        if (fails >= 4) { es.close(); startPolling(); }
+      };
+    }
+    open();
+    return { close: function () { closed = true; if (es) es.close(); if (poll) clearInterval(poll); } };
+  };
+
+  // Firebase 帳號登入（曲庫管理員用）
+  FB.prototype.signIn = function (email, password, authBase) {
+    var self = this;
+    var base = authBase || "https://identitytoolkit.googleapis.com/v1";
+    return fetch(base + "/accounts:signInWithPassword?key=" + encodeURIComponent(this.apiKey), {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: email, password: password, returnSecureToken: true })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.idToken) throw new Error(d.error && /INVALID|NOT_FOUND|PASSWORD/.test(d.error.message) ? "帳號或密碼錯誤" : "登入失敗：" + (d.error ? d.error.message : ""));
+      self.idToken = d.idToken;
+      return { uid: d.localId, refresh: d.refreshToken, expires: Date.now() + Number(d.expiresIn || 3600) * 1000 };
+    });
+  };
+  FB.prototype.refresh = function (refreshToken, tokenBase) {
+    var self = this;
+    var base = tokenBase || "https://securetoken.googleapis.com/v1";
+    return fetch(base + "/token?key=" + encodeURIComponent(this.apiKey), {
+      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(refreshToken)
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.id_token) throw new Error("登入已過期，請重新登入");
+      self.idToken = d.id_token;
+      return { uid: d.user_id, refresh: d.refresh_token, expires: Date.now() + Number(d.expires_in || 3600) * 1000 };
+    });
+  };
+
+  // 讀曲庫：/songs 底下每首歌一筆，旋律存成 JSON 字串
+  FB.prototype.loadSongs = function () {
+    return this.get("songs").then(function (d) {
+      var out = [];
+      for (var id in d || {}) {
+        var s = d[id] || {};
+        var m = null;
+        try { m = s.melody ? JSON.parse(s.melody) : null; } catch (e) { m = null; }
+        out.push({ id: id, title: s.title || "", artist: s.artist || "", difficulty: Number(s.difficulty) || 2, prompt: s.prompt || "", answer: s.answer || "",
+          preview: s.preview || "", art: s.art || "", trackId: s.trackId || "", stopAt: s.stopAt == null ? null : Number(s.stopAt), melody: m });
+      }
+      out.sort(function (a, b) { return (a.artist + a.title).localeCompare(b.artist + b.title, "zh-Hant"); });
+      return out;
+    });
+  };
+
+  return FB;
+})();
+if (typeof module !== "undefined") module.exports = FB;
+
+;
+// 音樂殺：瀏覽器端錄音分析（音高曲線＋語音轉文字）
+var MKAudio = (function () {
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var AC = window.AudioContext || window.webkitAudioContext;
+
+  // YIN 音高偵測：回傳頻率（Hz），偵測不到回傳 0
+  function yin(buf, sr) {
+    var thr = 0.15;
+    var tauMin = Math.floor(sr / 1000), tauMax = Math.min(Math.floor(sr / 70), Math.floor(buf.length / 2) - 1);
+    var W = buf.length - tauMax;
+    var d = new Float32Array(tauMax + 1);
+    for (var tau = 1; tau <= tauMax; tau++) {
+      var s = 0;
+      for (var i = 0; i < W; i++) { var df = buf[i] - buf[i + tau]; s += df * df; }
+      d[tau] = s;
+    }
+    var run = 0, best = -1;
+    d[0] = 1;
+    var c = new Float32Array(tauMax + 1);
+    c[0] = 1;
+    for (tau = 1; tau <= tauMax; tau++) { run += d[tau]; c[tau] = run ? (d[tau] * tau) / run : 1; }
+    for (tau = tauMin; tau <= tauMax; tau++) {
+      if (c[tau] < thr) {
+        while (tau + 1 <= tauMax && c[tau + 1] < c[tau]) tau++;
+        best = tau;
+        break;
+      }
+    }
+    if (best < 0) return 0;
+    var x0 = best > 1 ? best - 1 : best, x2 = best + 1 <= tauMax ? best + 1 : best;
+    var b = best;
+    if (x0 !== best && x2 !== best) {
+      var s0 = c[x0], s1 = c[best], s2 = c[x2];
+      var den = 2 * (2 * s1 - s2 - s0);
+      if (den) b = best + (s2 - s0) / den;
+    }
+    return sr / b;
+  }
+
+  function supported() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && AC); }
+  function sttSupported() { return !!SR; }
+
+  // 開始錄音分析。opts: { onLevel(rms, semitone), onText(text), onError(msg), stt: true }
+  function start(opts) {
+    opts = opts || {};
+    var ctx = null, stream = null, timer = null, contour = [], rec = null;
+    var finalText = "", interim = "", sttOn = !!SR && opts.stt !== false, sttErr = false, recEnded = true, stopped = false;
+
+    var ready = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true } }).then(function (s) {
+      stream = s;
+      if (stopped) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+      ctx = new AC();
+      if (ctx.resume) ctx.resume();
+      var src = ctx.createMediaStreamSource(s);
+      var an = ctx.createAnalyser();
+      an.fftSize = 2048;
+      src.connect(an);
+      var buf = new Float32Array(an.fftSize);
+      timer = setInterval(function () {
+        an.getFloatTimeDomainData(buf);
+        var rms = 0;
+        for (var i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+        rms = Math.sqrt(rms / buf.length);
+        var f = rms > 0.01 ? yin(buf, ctx.sampleRate) : 0;
+        var st = f > 60 && f < 1100 ? Math.round((12 * Math.log(f / 440) / Math.LN2 + 69) * 10) / 10 : null;
+        if (contour.length < 1800) contour.push(st);
+        if (opts.onLevel) opts.onLevel(rms, st);
+      }, 50);
+    }).catch(function (e) {
+      if (opts.onError) opts.onError("沒辦法使用麥克風，請確認瀏覽器已允許麥克風權限");
+      throw e;
+    });
+
+    if (sttOn) {
+      try {
+        rec = new SR();
+        rec.lang = opts.lang || "zh-TW";
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.onresult = function (e) {
+          interim = "";
+          for (var i = e.resultIndex; i < e.results.length; i++) {
+            var r = e.results[i];
+            if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript;
+          }
+          if (opts.onText) opts.onText(finalText + interim);
+        };
+        rec.onerror = function (e) {
+          if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "network" || e.error === "audio-capture" || e.error === "language-not-supported") sttErr = true;
+        };
+        rec.onend = function () {
+          recEnded = true;
+          if (!stopped && !sttErr) { try { rec.start(); recEnded = false; } catch (x) {} }
+        };
+        rec.start();
+        recEnded = false;
+      } catch (x) { sttOn = false; }
+    }
+
+    function stop() {
+      stopped = true;
+      return ready.catch(function () {}).then(function () {
+        clearInterval(timer);
+        if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+        if (ctx && ctx.close) { try { ctx.close(); } catch (x) {} }
+        return new Promise(function (resolve) {
+          var done = false;
+          function finish() {
+            if (done) return;
+            done = true;
+            var ok = sttOn && !sttErr;
+            resolve({ contour: contour, transcript: ok ? finalText + interim : null, stt: ok });
+          }
+          if (rec && !recEnded) {
+            rec.onend = function () { recEnded = true; finish(); };
+            try { rec.stop(); } catch (x) { finish(); }
+            setTimeout(finish, 1500);
+          } else finish();
+        });
+      });
+    }
+    return { ready: ready, stop: stop };
+  }
+
+  return { supported: supported, sttSupported: sttSupported, start: start, yin: yin };
+})();
+
+;
+// 音樂殺 × 接歌：遊戲引擎（瀏覽器與測試共用，由房主的瀏覽器執行）
+// ───────── 規則參數 ─────────
+const CARD_COUNTS = { music: 30, dodge: 15, peach: 8, duel: 4, grab: 4, singer: 3 };
+const CARD_NAMES = { music: "音樂卡", dodge: "閃", peach: "桃", duel: "兩軍對決", grab: "搶歌", singer: "歌手對決" };
+const TARGET_CARDS = ["music", "duel", "grab", "singer"];
+const MAX_HP = 3;
+const START_HAND = 4;
+const DRAW_N = 2;
+const VOTE_SEC = 10;
+const GRAB_SEC = 15;
+const SING_GRACE_SEC = 5;
+const DYING_SEC = 20;
+const CLIP_SEC = 7; // 唱歌前播的原曲長度（停點之前幾秒）
+const CLIP_LEAD_MS = 1500; // 大家一起開始播放前的緩衝
+const RELAY_GRAB_SEC = 10;
+const RELAY_REGRAB_SEC = 8;
+const RELAY_REVEAL_SEC = 5;
+const PHASES = {
+  warm: { name: "暖身期", rank: 0, answerSec: 20, diffs: [1, 1, 1, 2] },
+  heat: { name: "升溫期", rank: 1, answerSec: 15, diffs: [1, 2, 2, 3] },
+  final: { name: "決戰期", rank: 2, answerSec: 10, diffs: [2, 3, 3, 3] },
+};
+const HEAT_ROUND = 4; // 第三輪結束後進入升溫期
+const FINAL_ROUND = 7; // 第六輪結束後進入決戰期
+const DIFF_NAMES = { 1: "簡單", 2: "中等", 3: "困難" };
+
+// ───────── 工具 ─────────
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+function norm(s) { return String(s || "").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, ""); }
+function rid(n) {
+  const chars = "abcdefghijkmnpqrstuvwxyz23456789";
+  let s = "";
+  for (let i = 0; i < n; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+class GameError extends Error {}
+function fail(msg) { throw new GameError(msg); }
+
+// ───────── 自動判定：歌詞比對與旋律比對 ─────────
+const JUDGE = {
+  warm: { mode: "any", lyric: 0.5, melody: 0.6 },
+  heat: { mode: "any", lyric: 0.6, melody: 0.66 },
+  final: { mode: "all", lyric: 0.65, melody: 0.72 },
+  margin: 0.15, // 低於門檻但在這個範圍內，交給投票
+  minVoiced: 10, // 旋律至少要偵測到的有聲音框數（每框 0.05 秒）
+  keySearch: 4, // 對齊調性後再嘗試上下幾個半音
+  scale: 1.8, // 平均每個音框差幾個半音算零分
+  warpCost: 0.35, // 拉長或壓縮時間的額外成本
+};
+
+function lyricNorm(s) { return String(s || "").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, ""); }
+
+function lcsLen(a, b) {
+  if (!a.length || !b.length) return 0;
+  let prev = new Array(b.length + 1).fill(0);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = new Array(b.length + 1).fill(0);
+    for (let j = 1; j <= b.length; j++) cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+// 答案歌詞有多少比例出現在玩家唱出的內容裡（依序）
+function lyricSim(transcript, answer) {
+  const a = Array.from(lyricNorm(answer)).slice(0, 300);
+  const t = Array.from(lyricNorm(transcript)).slice(0, 600);
+  if (!a.length) return null;
+  return lcsLen(a, t) / a.length;
+}
+
+// 玩家唱的內容有多少比例落在已知歌詞裡（歌手對決用）
+function lyricCoverage(transcript, refText) {
+  const t = Array.from(lyricNorm(transcript)).slice(0, 300);
+  const r = Array.from(lyricNorm(refText)).slice(0, 1500);
+  if (!t.length || !r.length) return 0;
+  return lcsLen(t, r) / t.length;
+}
+
+// 旋律曲線前處理：去掉無聲框、以中位數對齊調性、限制長度
+function melodyPrep(contour, maxLen = 90) {
+  if (!Array.isArray(contour)) return null;
+  const v = contour.filter((x) => typeof x === "number" && isFinite(x) && x > 20 && x < 110);
+  if (v.length < JUDGE.minVoiced) return null;
+  // 去掉孤立的八度跳動：和前後鄰居都差超過 9 個半音的點改成鄰居平均
+  const sm = v.slice();
+  for (let i = 1; i < v.length - 1; i++) {
+    if (Math.abs(v[i] - v[i - 1]) > 9 && Math.abs(v[i] - v[i + 1]) > 9) sm[i] = (v[i - 1] + v[i + 1]) / 2;
+  }
+  const sorted = sm.slice().sort((x, y) => x - y);
+  const med = sorted[Math.floor(sorted.length / 2)];
+  let arr = sm.map((x) => x - med);
+  if (arr.length > maxLen) {
+    const out = [];
+    for (let i = 0; i < maxLen; i++) {
+      const s = Math.floor((i * arr.length) / maxLen), e = Math.max(s + 1, Math.floor(((i + 1) * arr.length) / maxLen));
+      const seg = arr.slice(s, e).sort((x, y) => x - y);
+      out.push(seg[Math.floor(seg.length / 2)]);
+    }
+    arr = out;
+  }
+  return { arr, voiced: v.length };
+}
+
+function noteDist(a, b) {
+  const d = Math.abs(a - b);
+  return Math.min(d, Math.abs(d - 12) + 1, 4);
+}
+
+function subDtw(ua, r, off) {
+  const n = ua.length, m = r.length;
+  const INF = 1e9;
+  let prev = new Array(m + 1).fill(INF);
+  let prevLen = new Array(m + 1).fill(0);
+  prev[0] = 0;
+  let bestEnd = INF, bestLen = 1;
+  for (let i = 1; i <= n; i++) {
+    const cur = new Array(m + 1).fill(INF);
+    const curLen = new Array(m + 1).fill(0);
+    cur[0] = 0;
+    const x = ua[i - 1] + off;
+    for (let j = 1; j <= m; j++) {
+      const c = noteDist(x, r[j - 1]);
+      let best = prev[j - 1], bl = prevLen[j - 1];
+      if (prev[j] + JUDGE.warpCost < best) { best = prev[j] + JUDGE.warpCost; bl = prevLen[j]; }
+      if (cur[j - 1] + JUDGE.warpCost < best) { best = cur[j - 1] + JUDGE.warpCost; bl = curLen[j - 1]; }
+      cur[j] = best + c;
+      curLen[j] = bl + 1;
+    }
+    // 路徑長度至少要有參考旋律的七成，避免只對上很短一段
+    if (curLen[m] >= m * 0.7 && cur[m] / curLen[m] < bestEnd / bestLen) { bestEnd = cur[m]; bestLen = curLen[m]; }
+    prev = cur;
+    prevLen = curLen;
+  }
+  return bestEnd >= INF ? Infinity : bestEnd / Math.max(1, bestLen);
+}
+
+// DTW：回傳 0～1 的相似度。ref = { arr, voiced }
+function melodySim(userContour, ref) {
+  const u = melodyPrep(userContour);
+  const r = ref && Array.isArray(ref.arr) && ref.arr.length >= JUDGE.minVoiced ? ref.arr : null;
+  if (!u || !r) return null;
+  // 子序列 DTW：參考旋律要完整對上，但玩家可以在前後多唱（例如先唱一遍提示歌詞）
+  // 玩家多唱的部分會影響調性對齊，所以再試一組移調，取最好的結果
+  let avg = Infinity;
+  for (let off = -JUDGE.keySearch; off <= JUDGE.keySearch; off += 1) avg = Math.min(avg, subDtw(u.arr, r, off));
+  if (!isFinite(avg)) return 0;
+  let score = Math.max(0, 1 - avg / JUDGE.scale);
+  // 唱得太短：有聲長度不到參考的四成就打折
+  const ratio = u.voiced / Math.max(1, ref.voiced || r.length);
+  if (ratio < 0.4) score *= ratio / 0.4;
+  return Math.round(score * 100) / 100;
+}
+
+// 依時期門檻決定：pass、fail 或 vote
+function verdict(phase, scores) {
+  const cfg = JUDGE[phase];
+  const items = [];
+  if (scores.lyric != null) items.push([scores.lyric, cfg.lyric]);
+  if (scores.melody != null) items.push([scores.melody, cfg.melody]);
+  if (!items.length) return "vote";
+  const pass = items.map(([s, t]) => s >= t);
+  const near = items.map(([s, t]) => s >= t - JUDGE.margin);
+  if (cfg.mode === "any") {
+    if (pass.some(Boolean)) return "pass";
+    return near.some(Boolean) ? "vote" : "fail";
+  }
+  if (pass.every(Boolean)) return "pass";
+  return near.every(Boolean) ? "vote" : "fail";
+}
+
+function melodyRef(contour) {
+  const p = melodyPrep(contour);
+  return p ? { arr: p.arr.map((x) => Math.round(x * 10) / 10), voiced: p.voiced } : null;
+}
+
+
+function pct(v, label) { return label + (v == null ? "未比對" : " " + Math.round(v * 100) + "%"); }
+
+function demoSongs() {
+  const out = [];
+  const artists = ["示範歌手甲", "示範歌手乙", "示範歌手丙", "示範歌手丁", "示範歌手戊"];
+  let id = 1;
+  for (const a of artists) {
+    for (let k = 1; k <= 5; k++) {
+      out.push({
+        id: "demo" + id++,
+        title: a.replace("示範歌手", "") + "之歌" + k,
+        artist: a,
+        difficulty: ((k - 1) % 3) + 1,
+        prompt: "（示範提示歌詞：" + a + " 第 " + k + " 首）",
+        answer: "（示範答案歌詞：請接唱這一段）",
+      });
+    }
+  }
+  return out;
+}
+
+// ───────── 房間與遊戲引擎 ─────────
+class Room {
+  constructor(code, opts = {}) {
+    this.code = code;
+    this.useDemo = !!opts.demo;
+    this.schedule = opts.schedule || ((ms, fn) => setTimeout(fn, ms));
+    this.cancel = opts.cancel || ((h) => clearTimeout(h));
+    this.onChange = opts.onChange || (() => {});
+    this.now = opts.now || (() => Date.now());
+    this.mode = opts.mode === "relay" ? "relay" : "kill";
+    this.settings = { questions: 10 };
+    this.timerKind = null;
+    this.onLearn = opts.onLearn || null;
+    this.lastResult = null;
+    this.players = [];
+    this.hostId = null;
+    this.status = "lobby";
+    this.log = [];
+    this.logSeq = 0;
+    this.timer = null;
+    this.timerSeq = 0;
+    this.timerEndsAt = null;
+    this.banner = null;
+    this.lastActive = this.now();
+    this.resetGame();
+  }
+
+  resetGame() {
+    this.deck = [];
+    this.discardPile = [];
+    this.turnIdx = 0;
+    this.round = 1;
+    this.phase = "warm";
+    this.stage = "play";
+    this.pending = null;
+    this.songs = [];
+    this.usedSongIds = new Set();
+    this.winnerId = null;
+    this.scores = {};
+    this.streak = {};
+    this.qIdx = 0;
+    this.qTotal = 0;
+    this.clearTimer();
+  }
+
+  // ── 玩家 ──
+  player(id) { return this.players.find((p) => p.id === id); }
+  alive() { return this.players.filter((p) => p.alive); }
+  current() { return this.players[this.turnIdx]; }
+  addLog(text) {
+    this.log.push({ seq: ++this.logSeq, text });
+    if (this.log.length > 60) this.log.shift();
+  }
+
+  addPlayer(name, id) {
+    name = String(name || "").trim().slice(0, 12);
+    if (!name) fail("請輸入暱稱");
+    if (this.status !== "lobby") fail("遊戲已經開始，無法加入新玩家");
+    if (this.players.some((p) => p.name === name)) fail("這個暱稱已經有人用了");
+    if (this.players.length >= 8) fail("房間已滿（最多八人）");
+    const p = { id: id || rid(8), name, seat: this.players.length, hp: MAX_HP, hand: [], alive: true, connected: true };
+    this.players.push(p);
+    if (!this.hostId) this.hostId = p.id;
+    this.addLog(name + " 加入房間");
+    return p;
+  }
+
+  removePlayer(byId, pid) {
+    if (this.status !== "lobby") fail("遊戲進行中無法移除玩家");
+    if (byId !== pid && byId !== this.hostId) fail("只有房主可以移除其他玩家");
+    const p = this.player(pid);
+    if (!p) return;
+    this.players = this.players.filter((x) => x.id !== pid);
+    this.players.forEach((x, i) => (x.seat = i));
+    if (this.hostId === pid) this.hostId = this.players[0] ? this.players[0].id : null;
+    this.addLog(p.name + " 離開房間");
+  }
+
+  // ── 開局 ──
+  start(byId, librarySongs) {
+    if (this.status !== "lobby") fail("遊戲已經開始");
+    if (byId !== this.hostId) fail("只有房主可以開始遊戲");
+    if (this.players.length < (this.mode === "relay" ? 1 : 2)) fail("至少需要兩位玩家");
+    const songs = this.useDemo ? demoSongs() : (librarySongs || []).map((s) => ({ ...s, id: String(s.id) }));
+    if (songs.length < 5) fail("曲庫至少需要五首歌（目前 " + songs.length + " 首）。可以先勾選示範曲庫試玩");
+    this.resetGame();
+    this.songs = songs;
+    if (this.mode === "relay") return this.startRelay();
+    const deck = [];
+    let n = 1;
+    for (const [type, count] of Object.entries(CARD_COUNTS)) for (let i = 0; i < count; i++) deck.push({ id: "c" + n++, type });
+    this.deck = shuffle(deck);
+    shuffle(this.players);
+    this.players.forEach((p, i) => { p.seat = i; p.hp = MAX_HP; p.hand = []; p.alive = true; });
+    for (const p of this.players) this.draw(p, START_HAND);
+    this.status = "playing";
+    this.log = [];
+    this.addLog("遊戲開始！座位順序：" + this.players.map((p) => p.name).join(" → "));
+    this.banner = { seq: (this.banner ? this.banner.seq : 0) + 1, text: "暖身期", sub: "旋律或歌詞任一項過關就算唱對" };
+    this.turnIdx = 0;
+    this.startTurn();
+  }
+
+  restart(byId) {
+    if (byId !== this.hostId) fail("只有房主可以重新開局");
+    if (this.status !== "ended") fail("遊戲還沒結束");
+    this.resetGame();
+    this.status = "lobby";
+    this.players.forEach((p) => { p.hp = MAX_HP; p.hand = []; p.alive = true; });
+    this.addLog("回到等待室，房主可以重新開局");
+  }
+
+  draw(p, n) {
+    for (let i = 0; i < n; i++) {
+      if (!this.deck.length) {
+        if (!this.discardPile.length) break;
+        this.deck = shuffle(this.discardPile);
+        this.discardPile = [];
+        this.addLog("牌堆用完，棄牌堆洗回牌堆");
+      }
+      p.hand.push(this.deck.pop());
+    }
+  }
+
+  takeCard(p, cardId) {
+    const i = p.hand.findIndex((c) => c.id === cardId);
+    if (i < 0) fail("手上沒有這張牌");
+    const [c] = p.hand.splice(i, 1);
+    this.discardPile.push(c);
+    return c;
+  }
+  takeType(p, type) {
+    const c = p.hand.find((x) => x.type === type);
+    if (!c) fail("手上沒有" + CARD_NAMES[type]);
+    return this.takeCard(p, c.id);
+  }
+  hasType(p, type) { return p.hand.some((c) => c.type === type); }
+
+  // ── 回合 ──
+  startTurn() {
+    const p = this.current();
+    this.stage = "play";
+    this.draw(p, DRAW_N);
+    this.addLog("輪到 " + p.name + "（第 " + this.round + " 輪），抽兩張牌");
+  }
+
+  nextTurn() {
+    if (this.status !== "playing") return;
+    const len = this.players.length;
+    let i = this.turnIdx;
+    for (let k = 0; k < len; k++) {
+      i = (i + 1) % len;
+      if (this.players[i].alive) break;
+    }
+    if (i <= this.turnIdx) this.round++; // 繞過最後一個座位，視為新的一輪
+    this.turnIdx = i;
+    this.updatePhase();
+    this.startTurn();
+  }
+
+  updatePhase() {
+    let target = this.round >= FINAL_ROUND ? "final" : this.round >= HEAT_ROUND ? "heat" : "warm";
+    if (target === "warm" && this.players.some((p) => !p.alive)) target = "heat";
+    if (PHASES[target].rank > PHASES[this.phase].rank) {
+      this.phase = target;
+      const sub = target === "final" ? "旋律和歌詞兩項都要過關" : "比對門檻提高，作答時間縮短";
+      this.banner = { seq: (this.banner ? this.banner.seq : 0) + 1, text: PHASES[target].name, sub };
+      this.addLog("進入" + PHASES[target].name + "！");
+    }
+  }
+
+  requireTurn(pid) {
+    if (this.status !== "playing") fail("遊戲尚未開始");
+    if (this.current().id !== pid) fail("還沒輪到你");
+    if (this.pending) fail("請先完成目前的互動");
+  }
+
+  play(pid, cardId, targetId) {
+    this.requireTurn(pid);
+    if (this.stage !== "play") fail("現在是棄牌階段");
+    const p = this.player(pid);
+    const card = p.hand.find((c) => c.id === cardId);
+    if (!card) fail("手上沒有這張牌");
+    if (card.type === "dodge") fail("閃只能在被音樂卡指定時使用");
+    if (card.type === "peach") {
+      if (p.hp >= MAX_HP) fail("血量已滿，不能用桃");
+      this.takeCard(p, cardId);
+      p.hp++;
+      this.addLog(p.name + " 用了桃，回一滴血（剩 " + p.hp + " 滴）");
+      return;
+    }
+    const t = this.player(targetId);
+    if (!t || !t.alive || t.id === pid) fail("請選擇一位存活的對手");
+    if (card.type === "singer") {
+      const artists = this.singerArtists();
+      if (!artists.length) fail("曲庫裡沒有收錄三首以上歌曲的歌手，不能用歌手對決");
+      this.takeCard(p, cardId);
+      const artist = pick(artists);
+      const total = this.artistSongs(artist).length;
+      this.pending = { kind: "singer", from: pid, target: t.id, turn: t.id, artist, total, usedTitles: [], step: "name" };
+      this.addLog(p.name + " 對 " + t.name + " 發動歌手對決：" + artist + "（曲庫共 " + total + " 首）");
+      return;
+    }
+    this.takeCard(p, cardId);
+    if (card.type === "music") {
+      this.pending = { kind: "music", from: pid, target: t.id, step: "respond" };
+      this.addLog(p.name + " 對 " + t.name + " 出了音樂卡");
+    } else if (card.type === "duel") {
+      this.pending = { kind: "duel", from: pid, target: t.id, turn: t.id, step: "pick", options: this.pickSongs(5), used: [] };
+      this.addLog(p.name + " 對 " + t.name + " 發動兩軍對決");
+    } else if (card.type === "grab") {
+      this.pending = { kind: "grab", from: pid, target: t.id, step: "grab", options: this.pickSongs(5) };
+      this.addLog(p.name + " 對 " + t.name + " 發動搶歌");
+      this.setTimer(GRAB_SEC * 1000, "grab");
+    }
+  }
+
+  endPlay(pid) {
+    this.requireTurn(pid);
+    if (this.stage !== "play") fail("現在是棄牌階段");
+    const p = this.player(pid);
+    if (p.hand.length > p.hp) {
+      this.stage = "discard";
+      this.addLog(p.name + " 需要棄 " + (p.hand.length - p.hp) + " 張牌");
+    } else {
+      this.nextTurn();
+    }
+  }
+
+  discard(pid, ids) {
+    this.requireTurn(pid);
+    if (this.stage !== "discard") fail("現在不是棄牌階段");
+    const p = this.player(pid);
+    const need = p.hand.length - p.hp;
+    ids = Array.from(new Set(ids || []));
+    if (ids.length !== need) fail("請選 " + need + " 張牌棄掉");
+    for (const id of ids) if (!p.hand.some((c) => c.id === id)) fail("手上沒有這張牌");
+    for (const id of ids) this.takeCard(p, id);
+    this.addLog(p.name + " 棄了 " + need + " 張牌");
+    this.nextTurn();
+  }
+
+  // ── 曲庫抽歌 ──
+  pickSongs(n) {
+    const chosen = [];
+    const diffs = PHASES[this.phase].diffs;
+    const unusedPool = () => this.songs.filter((s) => !this.usedSongIds.has(s.id) && !chosen.includes(s));
+    for (let k = 0; k < n; k++) {
+      const d = pick(diffs);
+      let pool = unusedPool().filter((s) => Number(s.difficulty) === d);
+      if (!pool.length) pool = unusedPool();
+      if (!pool.length) {
+        this.usedSongIds.clear();
+        pool = unusedPool();
+      }
+      if (!pool.length) break;
+      chosen.push(pick(pool));
+    }
+    return chosen;
+  }
+  artistSongs(artist) {
+    const seen = new Set();
+    return this.songs.filter((s) => {
+      if (s.artist !== artist) return false;
+      const k = norm(s.title);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+  singerArtists() {
+    const artists = Array.from(new Set(this.songs.map((s) => s.artist)));
+    return artists.filter((a) => this.artistSongs(a).length >= 3);
+  }
+
+  // ── 計時器 ──
+  setTimer(ms, kind) {
+    this.clearTimer();
+    const seq = this.timerSeq;
+    this.timerKind = kind;
+    this.timerEndsAt = this.now() + ms;
+    this.timer = this.schedule(ms, () => {
+      if (seq !== this.timerSeq) return;
+      this.timer = null;
+      this.timerEndsAt = null;
+      this.timerKind = null;
+      try { this.fireTimer(kind); } catch (e) { if (!(e instanceof GameError)) console.error(e); }
+      this.onChange(this);
+    });
+  }
+  clearTimer() {
+    if (this.timer) this.cancel(this.timer);
+    this.timer = null;
+    this.timerSeq++;
+    this.timerEndsAt = null;
+    this.timerKind = null;
+  }
+  // 計時器到時的處理（用名稱分派，房主交接後才能重新排程）
+  fireTimer(kind) {
+    const pd = this.pending;
+    if (kind === "grab") {
+      if (pd && pd.kind === "grab" && pd.step === "grab") { this.addLog("沒有人搶歌，搶歌結束"); this.endInteraction(null); }
+    } else if (kind === "sing") this.beginVote();
+    else if (kind === "vote") this.tally();
+    else if (kind === "dying") { if (pd && pd.kind === "dying") this.act(pd.order[pd.idx], "pass"); }
+    else if (kind === "listen") { if (pd && pd.kind === "relay" && pd.step === "listen") this.openGrab(RELAY_GRAB_SEC); }
+    else if (kind === "rgrab") { if (pd && pd.kind === "relay" && pd.step === "grab") { this.addLog("沒有人搶唱"); this.reveal(); } }
+    else if (kind === "reveal") { if (pd && pd.kind === "relay" && pd.step === "reveal") this.nextQuestion(); }
+  }
+  rearm() {
+    if (this.timerKind && this.timerEndsAt) {
+      const kind = this.timerKind;
+      this.setTimer(Math.max(0, this.timerEndsAt - this.now()), kind);
+    }
+  }
+
+  // ── 演唱與投票 ──
+  clipFor(song) {
+    if (!song || !song.preview || song.stopAt == null || !(Number(song.stopAt) > 0)) return null;
+    const to = Number(song.stopAt);
+    return { at: this.now() + CLIP_LEAD_MS, from: Math.max(0, to - CLIP_SEC), to, url: song.preview };
+  }
+  beginSing(singerId, song, noPrompt, noClip) {
+    const pd = this.pending;
+    pd.step = "sing";
+    pd.sing = { singerId, song, noPrompt: !!noPrompt };
+    pd.votes = {};
+    this.usedSongIds.add(song.id);
+    let extra = 0;
+    if (!noPrompt && !noClip) {
+      const clip = this.clipFor(song);
+      if (clip) { pd.sing.clip = clip; extra = CLIP_LEAD_MS + (clip.to - clip.from) * 1000; }
+    }
+    this.addLog(this.player(singerId).name + (this.mode === "relay" ? " 開始接唱" : " 開始唱〈" + song.title + "〉"));
+    const sec = PHASES[this.phase].answerSec + SING_GRACE_SEC;
+    this.setTimer(sec * 1000 + extra, "sing");
+  }
+
+  beginVote() {
+    const pd = this.pending;
+    if (!pd || pd.step !== "sing") return;
+    pd.step = "vote";
+    pd.votes = {};
+    pd.sawAnswer = true;
+    pd.voters = this.alive().filter((p) => p.id !== pd.sing.singerId && p.connected !== false).map((p) => p.id);
+    if (!pd.voters.length) return this.tally();
+    this.setTimer(VOTE_SEC * 1000, "vote");
+  }
+
+  tally() {
+    const pd = this.pending;
+    if (!pd || pd.step !== "vote") return;
+    const vals = Object.values(pd.votes);
+    const yes = vals.filter((v) => v).length;
+    const no = vals.length - yes;
+    const ok = yes >= no;
+    this.addLog("投票結果：唱對 " + yes + " 票、唱錯 " + no + " 票 → " + (ok ? "判定唱對" : "判定唱錯"));
+    this.setResult(ok ? "pass" : "fail", "vote");
+    if (ok && pd.contour) this.learn(pd.sing.song, pd.contour);
+    this.resolveSing(ok);
+  }
+
+  setResult(v, by) {
+    const pd = this.pending;
+    const sc = pd.scores || {};
+    this.lastResult = {
+      seq: (this.lastResult ? this.lastResult.seq : 0) + 1,
+      singerId: pd.sing.singerId,
+      title: pd.sing.song.title,
+      lyric: sc.lyric == null ? null : sc.lyric,
+      melody: sc.melody == null ? null : sc.melody,
+      verdict: v,
+      by,
+    };
+  }
+
+  // 自動判定：玩家瀏覽器送來旋律曲線與語音辨識文字
+  autoJudge(an) {
+    const pd = this.pending;
+    const song = pd.sing.song;
+    const contour = Array.isArray(an.contour) ? an.contour.slice(0, 2000).map((x) => (typeof x === "number" && isFinite(x) ? x : null)) : [];
+    const transcript = an.stt && typeof an.transcript === "string" ? an.transcript.slice(0, 500) : null;
+    const singerKind = pd.kind === "singer";
+    let lyric = null, melody = null;
+    if (transcript !== null) {
+      if (singerKind) {
+        const ref = this.songs.filter((s) => s.artist === song.artist && norm(s.title) === norm(song.title)).map((s) => s.prompt + s.answer).join("");
+        lyric = Math.round(lyricCoverage(transcript, ref) * 100) / 100;
+      } else {
+        const ls = lyricSim(transcript, song.answer);
+        lyric = ls == null ? null : Math.round(ls * 100) / 100;
+      }
+    }
+    if (!singerKind && song.melody) melody = melodySim(contour, song.melody);
+    pd.scores = { lyric, melody, transcript };
+    pd.contour = contour;
+    let v = verdict(this.phase, { lyric, melody });
+    if (singerKind && v === "fail") v = "vote";
+    const label = { pass: "判定唱對", fail: "判定唱錯", vote: "接近門檻，交給投票" }[v];
+    this.addLog("自動比對：" + pct(lyric, "歌詞") + "、" + pct(melody, "旋律") + " → " + label);
+    if (v === "vote") return this.beginVote();
+    this.setResult(v, "auto");
+    if (v === "pass") this.learn(song, contour);
+    this.resolveSing(v === "pass");
+  }
+
+  // 沒有參考旋律的題目：第一次被判定唱對時，把這次的旋律存成參考
+  learn(song, contour) {
+    if (!song || song.melody || !this.pending || this.pending.kind === "singer") return;
+    const ref = melodyRef(contour);
+    if (!ref || ref.voiced < 15) return;
+    for (const s of this.songs) if (s.id === song.id) s.melody = ref;
+    song.melody = ref;
+    this.addLog("〈" + song.title + "〉的參考旋律已自動建立");
+    if (this.onLearn) this.onLearn(song.id, ref);
+  }
+
+  resolveSing(ok) {
+    const pd = this.pending;
+    const singer = this.player(pd.sing.singerId);
+    if (pd.kind === "relay") return this.relayResult(ok, singer);
+    if (pd.kind === "music") {
+      this.endInteraction(ok ? null : singer);
+    } else if (pd.kind === "duel") {
+      if (!ok) return this.endInteraction(singer);
+      pd.turn = pd.turn === pd.from ? pd.target : pd.from;
+      pd.step = "pick";
+      delete pd.sing; delete pd.scores; delete pd.contour;
+      this.clearTimer();
+      if (pd.options.every((s) => pd.used.includes(s.id))) {
+        pd.options = this.pickSongs(5);
+        pd.used = [];
+        this.addLog("五首都唱完了，再發五首歌");
+      }
+    } else if (pd.kind === "grab") {
+      const other = this.player(singer.id === pd.from ? pd.target : pd.from);
+      this.endInteraction(ok ? other : singer);
+    } else if (pd.kind === "singer") {
+      if (!ok) return this.endInteraction(singer);
+      pd.usedTitles.push(pd.sing.song.title);
+      pd.turn = pd.turn === pd.from ? pd.target : pd.from;
+      pd.step = "name";
+      delete pd.sing; delete pd.scores; delete pd.contour;
+      this.clearTimer();
+      if (pd.usedTitles.length >= pd.total) {
+        this.addLog(pd.artist + " 在曲庫裡的歌全部唱完了，歌手對決平手結束");
+        this.endInteraction(null);
+      }
+    }
+  }
+
+  endInteraction(loser) {
+    this.clearTimer();
+    this.pending = null;
+    if (loser) this.hit(loser);
+    if (!this.pending) this.postCheck();
+  }
+
+  hit(p) {
+    p.hp--;
+    this.addLog(p.name + " 扣一滴血（剩 " + Math.max(p.hp, 0) + " 滴）");
+    if (p.hp > 0) return;
+    const len = this.players.length;
+    const order = [];
+    for (let k = 0; k < len; k++) {
+      const q = this.players[(p.seat + k) % len];
+      if (q.alive && this.hasType(q, "peach")) order.push(q.id);
+    }
+    if (!order.length) return this.eliminate(p);
+    this.pending = { kind: "dying", victim: p.id, order, idx: 0, step: "ask" };
+    this.addLog(p.name + " 瀕死！等待有人出桃救援");
+    this.armDyingTimer();
+  }
+
+  armDyingTimer() {
+    this.setTimer(DYING_SEC * 1000, "dying");
+  }
+
+  eliminate(p) {
+    p.alive = false;
+    for (const c of p.hand) this.discardPile.push(c);
+    p.hand = [];
+    this.addLog(p.name + " 被淘汰了");
+    const left = this.alive();
+    if (left.length <= 1) {
+      this.status = "ended";
+      this.winnerId = left[0] ? left[0].id : null;
+      this.clearTimer();
+      this.pending = null;
+      this.addLog("遊戲結束！" + (left[0] ? left[0].name + " 獲勝" : ""));
+      return;
+    }
+    this.updatePhase();
+  }
+
+  postCheck() {
+    if (this.status !== "playing") return;
+    if (!this.current().alive) this.nextTurn();
+  }
+
+  // ── 互動動作 ──
+  act(pid, a, data = {}) {
+    if (this.status !== "playing") fail("遊戲尚未開始");
+    const pd = this.pending;
+    if (!pd) fail("目前沒有需要回應的互動");
+    const me = this.player(pid);
+    if (!me) fail("找不到玩家");
+
+    if (pd.kind === "dying") {
+      if (pd.order[pd.idx] !== pid) fail("還沒輪到你決定");
+      const v = this.player(pd.victim);
+      if (a === "peach") {
+        this.takeType(me, "peach");
+        v.hp = 1;
+        this.addLog(me.name + " 出桃救了 " + v.name + (me.id === v.id ? "（自救）" : ""));
+        this.clearTimer();
+        this.pending = null;
+        return this.postCheck();
+      }
+      if (a === "pass") {
+        pd.idx++;
+        if (pd.idx >= pd.order.length) {
+          this.clearTimer();
+          this.pending = null;
+          this.eliminate(v);
+          return this.postCheck();
+        }
+        this.armDyingTimer();
+        return;
+      }
+      fail("無效的動作");
+    }
+
+    if (pd.step === "vote") {
+      if (a !== "vote") fail("現在是投票時間");
+      if (!pd.voters.includes(pid)) fail("你不在這次投票的名單裡");
+      pd.votes[pid] = !!data.ok;
+      if (pd.voters.every((id) => id in pd.votes)) this.tally();
+      return;
+    }
+
+    if (pd.step === "sing") {
+      if (pd.sing.singerId !== pid) fail("現在不是你唱");
+      if (a === "done") return data.analysis && typeof data.analysis === "object" ? this.autoJudge(data.analysis) : this.beginVote();
+      if (a === "giveup") {
+        this.addLog(me.name + " 放棄這一題");
+        this.setResult("fail", "giveup");
+        return this.resolveSing(false);
+      }
+      fail("無效的動作");
+    }
+
+    if (pd.kind === "relay") {
+      if (a === "grab") return this.relayGrab(pid);
+      fail("無效的動作");
+    }
+
+    if (pd.kind === "music") {
+      if (pd.target !== pid) fail("不是你要回應");
+      if (pd.step === "respond") {
+        if (a === "dodge") {
+          this.takeType(me, "dodge");
+          this.addLog(me.name + " 出閃，躲過了音樂卡");
+          return this.endInteraction(null);
+        }
+        if (a === "accept") {
+          pd.step = "choose";
+          pd.options = this.pickSongs(5);
+          return;
+        }
+      }
+      if (pd.step === "choose" && a === "choose") {
+        const s = (pd.options || []).find((x) => x.id === data.songId);
+        if (!s) fail("請從五首歌裡選一首");
+        return this.beginSing(pid, s);
+      }
+      if (pd.step === "choose" && a === "giveup") {
+        this.addLog(me.name + " 放棄這一題");
+        return this.endInteraction(me);
+      }
+      fail("無效的動作");
+    }
+
+    if (pd.kind === "duel") {
+      if (pd.turn !== pid) fail("還沒輪到你");
+      if (a === "pick") {
+        const s = pd.options.find((x) => x.id === data.songId);
+        if (!s || pd.used.includes(s.id)) fail("這首不能選");
+        pd.used.push(s.id);
+        return this.beginSing(pid, s);
+      }
+      if (a === "giveup") {
+        this.addLog(me.name + " 在兩軍對決中認輸");
+        return this.endInteraction(me);
+      }
+      fail("無效的動作");
+    }
+
+    if (pd.kind === "grab") {
+      if (a !== "grab") fail("無效的動作");
+      if (pid !== pd.from && pid !== pd.target) fail("只有對決雙方可以搶歌");
+      if (pd.step !== "grab") fail("已經被搶走了");
+      const s = pd.options.find((x) => x.id === data.songId);
+      if (!s) fail("找不到這首歌");
+      pd.grabber = pid;
+      this.addLog(me.name + " 搶到〈" + s.title + "〉！");
+      return this.beginSing(pid, s);
+    }
+
+    if (pd.kind === "singer") {
+      if (pd.turn !== pid) fail("還沒輪到你");
+      if (a === "name") {
+        const input = norm(data.title);
+        if (!input) fail("請輸入歌名");
+        const list = this.artistSongs(pd.artist);
+        let found = list.find((s) => norm(s.title) === input);
+        if (!found && input.length >= 2) {
+          const loose = list.filter((s) => norm(s.title).includes(input) || input.includes(norm(s.title)));
+          if (loose.length === 1) found = loose[0];
+        }
+        if (!found) fail("曲庫裡找不到 " + pd.artist + " 的這首歌，請確認歌名");
+        if (pd.usedTitles.some((t) => norm(t) === norm(found.title))) fail("〈" + found.title + "〉已經唱過了");
+        return this.beginSing(pid, found, true);
+      }
+      if (a === "giveup") {
+        this.addLog(me.name + " 在歌手對決中認輸");
+        return this.endInteraction(me);
+      }
+      fail("無效的動作");
+    }
+    fail("無效的動作");
+  }
+
+  // ── 接歌模式 ──
+  startRelay() {
+    this.players.forEach((p, i) => { p.seat = i; p.hp = MAX_HP; p.hand = []; p.alive = true; this.scores[p.id] = 0; this.streak[p.id] = 0; });
+    this.qTotal = Number(this.settings.questions) || 10;
+    this.qIdx = 0;
+    this.status = "playing";
+    this.log = [];
+    this.addLog("接歌開始！共 " + this.qTotal + " 題");
+    this.banner = { seq: (this.banner ? this.banner.seq : 0) + 1, text: "暖身期", sub: "旋律或歌詞任一項過關就算唱對" };
+    this.nextQuestion();
+  }
+  relayPhaseUpdate() {
+    const r = this.qIdx / Math.max(1, this.qTotal);
+    const target = r > 0.6 ? "final" : r > 0.3 ? "heat" : "warm";
+    if (PHASES[target].rank > PHASES[this.phase].rank) {
+      this.phase = target;
+      const sub = target === "final" ? "旋律和歌詞兩項都要過關" : "比對門檻提高，作答時間縮短";
+      this.banner = { seq: (this.banner ? this.banner.seq : 0) + 1, text: PHASES[target].name, sub };
+      this.addLog("進入" + PHASES[target].name + "！");
+    }
+  }
+  nextQuestion() {
+    this.clearTimer();
+    if (this.qIdx >= this.qTotal) return this.endRelay();
+    this.qIdx++;
+    this.relayPhaseUpdate();
+    const withClip = this.songs.filter((s) => s.preview && Number(s.stopAt) > 0 && !this.usedSongIds.has(s.id));
+    const song = withClip.length ? pick(withClip) : this.pickSongs(1)[0];
+    if (!song) return this.endRelay();
+    this.usedSongIds.add(song.id);
+    const clip = this.clipFor(song);
+    if (clip) clip.at = this.now() + 3000;
+    this.pending = { kind: "relay", step: "listen", song, clip, tried: [] };
+    this.addLog("第 " + this.qIdx + " 題");
+    this.setTimer(clip ? 3000 + (clip.to - clip.from) * 1000 : 4000, "listen");
+  }
+  openGrab(sec) {
+    const pd = this.pending;
+    pd.step = "grab";
+    pd.grabOpenAt = this.now();
+    pd.grabWindow = sec * 1000;
+    delete pd.sing; delete pd.scores; delete pd.contour; delete pd.grabber;
+    this.setTimer(sec * 1000, "rgrab");
+  }
+  relayGrab(pid) {
+    const pd = this.pending;
+    if (pd.step !== "grab") fail(pd.step === "listen" ? "片段播完才能搶唱" : "已經有人搶到了");
+    const p = this.player(pid);
+    if (!p) fail("找不到玩家");
+    if (pd.tried.includes(pid)) fail("這題你已經唱過了");
+    const react = this.now() - pd.grabOpenAt;
+    pd.potential = Math.round(500 + 500 * Math.max(0, 1 - react / pd.grabWindow));
+    pd.grabber = pid;
+    this.addLog(p.name + " 搶到了！");
+    this.beginSing(pid, pd.song, false, true);
+  }
+  relayResult(ok, singer) {
+    const pd = this.pending;
+    const id = singer.id;
+    if (ok) {
+      let pts = pd.potential + Math.min(300, 100 * (this.streak[id] || 0));
+      if (this.qIdx === this.qTotal) pts *= 2;
+      this.scores[id] = (this.scores[id] || 0) + pts;
+      this.streak[id] = (this.streak[id] || 0) + 1;
+      pd.gain = { pid: id, pts };
+      this.addLog(singer.name + " 接對了，得 " + pts + " 分");
+      for (const p of this.players) if (p.id !== id) this.streak[p.id] = 0;
+      return this.reveal();
+    }
+    this.scores[id] = (this.scores[id] || 0) - 200;
+    this.streak[id] = 0;
+    pd.tried.push(id);
+    this.addLog(singer.name + " 唱錯，扣 200 分");
+    const left = this.players.filter((p) => !pd.tried.includes(p.id));
+    // 投票時大家已經看過答案，不能再重新搶
+    if (left.length && !pd.sawAnswer) { this.addLog("這題重新開放搶唱"); return this.openGrab(RELAY_REGRAB_SEC); }
+    this.reveal();
+  }
+  reveal() {
+    const pd = this.pending;
+    pd.step = "reveal";
+    delete pd.sing; delete pd.contour;
+    this.setTimer(RELAY_REVEAL_SEC * 1000, "reveal");
+  }
+  endRelay() {
+    this.clearTimer();
+    this.pending = null;
+    this.status = "ended";
+    const rank = this.players.slice().sort((x, y) => (this.scores[y.id] || 0) - (this.scores[x.id] || 0));
+    this.winnerId = rank[0] ? rank[0].id : null;
+    this.addLog("接歌結束！" + rank.map((p) => p.name + " " + (this.scores[p.id] || 0) + " 分").join("、"));
+  }
+
+  // ── 房主交接：存成 JSON、從 JSON 還原 ──
+  snapshot() {
+    return {
+      code: this.code, mode: this.mode, settings: this.settings, useDemo: this.useDemo,
+      players: this.players, hostId: this.hostId, status: this.status, log: this.log, logSeq: this.logSeq,
+      banner: this.banner, lastResult: this.lastResult, deck: this.deck, discardPile: this.discardPile,
+      turnIdx: this.turnIdx, round: this.round, phase: this.phase, stage: this.stage, pending: this.pending,
+      usedSongIds: Array.from(this.usedSongIds), winnerId: this.winnerId, scores: this.scores, streak: this.streak,
+      qIdx: this.qIdx, qTotal: this.qTotal, timerKind: this.timerKind, timerEndsAt: this.timerEndsAt,
+    };
+  }
+  restore(snap, songs) {
+    const keys = ["mode", "settings", "useDemo", "players", "hostId", "status", "log", "logSeq", "banner", "lastResult", "deck", "discardPile",
+      "turnIdx", "round", "phase", "stage", "pending", "winnerId", "scores", "streak", "qIdx", "qTotal"];
+    for (const k of keys) if (snap[k] !== undefined) this[k] = snap[k];
+    this.players = this.players || [];
+    this.log = this.log || [];
+    this.deck = this.deck || [];
+    this.discardPile = this.discardPile || [];
+    this.scores = this.scores || {};
+    this.streak = this.streak || {};
+    for (const p of this.players) { p.hand = p.hand || []; }
+    this.usedSongIds = new Set(snap.usedSongIds || []);
+    this.songs = songs || [];
+    this.timerKind = snap.timerKind || null;
+    this.timerEndsAt = snap.timerEndsAt || null;
+    this.rearm();
+  }
+
+  // ── 給每位玩家的畫面資料 ──
+  view(pid) {
+    const me = this.player(pid);
+    const songBrief = (s) => ({ id: s.id, title: s.title, artist: s.artist, difficulty: Number(s.difficulty) });
+    let pending = null;
+    const pd = this.pending;
+    if (pd) {
+      pending = { kind: pd.kind, step: pd.step, from: pd.from, target: pd.target, turn: pd.turn };
+      if (pd.options) pending.options = pd.options.map(songBrief);
+      if (pd.used) pending.used = pd.used;
+      if (pd.kind === "singer") Object.assign(pending, { artist: pd.artist, total: pd.total, usedTitles: pd.usedTitles });
+      if (pd.grabber) pending.grabber = pd.grabber;
+      if (pd.sing) {
+        const s = pd.sing.song;
+        const isSinger = pd.sing.singerId === pid;
+        pending.sing = {
+          singerId: pd.sing.singerId,
+          title: s.title,
+          artist: s.artist,
+          prompt: pd.sing.noPrompt ? null : s.prompt,
+          answer: isSinger || pd.sing.noPrompt || (pd.kind === "relay" && pd.step !== "vote") ? null : s.answer,
+          noPrompt: pd.sing.noPrompt,
+          hasMelody: !!s.melody,
+          hideTitle: pd.kind === "relay",
+          clip: pd.sing.clip || null,
+        };
+        if (pd.kind === "relay") { pending.sing.title = ""; }
+        if (pd.scores) pending.scores = { lyric: pd.scores.lyric, melody: pd.scores.melody, transcript: pd.scores.transcript };
+      }
+      if (pd.step === "vote") {
+        pending.voters = pd.voters;
+        pending.voted = Object.keys(pd.votes);
+        pending.myVote = pid in pd.votes ? pd.votes[pid] : null;
+      }
+      if (pd.kind === "dying") Object.assign(pending, { victim: pd.victim, askId: pd.order[pd.idx] });
+      if (pd.kind === "relay") {
+        const s = pd.song, rev = pd.step === "reveal";
+        pending.relay = {
+          prompt: s.prompt,
+          clip: pd.clip,
+          grabOpenAt: pd.grabOpenAt || null,
+          tried: pd.tried,
+          grabber: pd.grabber || null,
+          reveal: rev ? { title: s.title, artist: s.artist, answer: s.answer, gain: pd.gain || null } : null,
+        };
+      }
+    }
+    return {
+      code: this.code,
+      status: this.status,
+      hostId: this.hostId,
+      me: pid,
+      useDemo: this.useDemo,
+      phase: this.phase,
+      phaseName: PHASES[this.phase].name,
+      answerSec: PHASES[this.phase].answerSec,
+      round: this.round,
+      turnId: this.status === "playing" && this.mode === "kill" ? this.current().id : null,
+      mode: this.mode,
+      qTotalSetting: Number(this.settings.questions) || 10,
+      qIdx: this.qIdx,
+      qTotal: this.qTotal,
+      scores: this.mode === "relay" ? this.players.map((p) => ({ id: p.id, score: this.scores[p.id] || 0, streak: this.streak[p.id] || 0 })) : null,
+      stage: this.stage,
+      deckCount: this.deck.length,
+      players: this.players.map((p) => ({ id: p.id, name: p.name, seat: p.seat, hp: p.hp, maxHp: MAX_HP, handCount: p.hand.length, alive: p.alive, connected: p.connected })),
+      hand: me ? me.hand : [],
+      pending,
+      timerEndsAt: this.timerEndsAt,
+      now: this.now(),
+      log: this.log.slice(-15),
+      winnerId: this.winnerId,
+      banner: this.banner,
+      judge: JUDGE[this.phase],
+      lastResult: this.lastResult,
+    };
+  }
+}
+
+
+if (typeof module !== "undefined") module.exports = { Room, GameError, demoSongs, norm, PHASES, CARD_COUNTS, JUDGE, melodySim, melodyRef, lyricSim, verdict };
+
+;
+// 房主：在房主的瀏覽器裡執行遊戲引擎，處理大家送來的動作，再把每個人的畫面寫回資料庫
+function MKHost(fb, code, me) {
+  this.fb = fb;
+  this.code = code;
+  this.me = me;
+  this.base = "rooms/" + code;
+  this.room = null;
+  this.done = {};
+  this.notices = {};
+  this.rejected = {};
+  this.seen = {};
+  this.queue = Promise.resolve();
+  this.listeners = [];
+  this.timers = [];
+  this.flushing = false;
+  this.stopped = false;
+}
+
+MKHost.prototype.library = function (useDemo) {
+  return useDemo ? Promise.resolve(demoSongs()) : this.fb.loadSongs();
+};
+
+MKHost.prototype.makeRoom = function (opts) {
+  var self = this;
+  return new Room(this.code, {
+    mode: opts.mode,
+    demo: opts.demo,
+    now: function () { return self.fb.now(); },
+    onChange: function () { self.flush(); },
+    onLearn: function (id, ref) {
+      if (/^demo/.test(String(id))) return;
+      self.fb.put("songs/" + id + "/melody", JSON.stringify(ref)).catch(function () {});
+    }
+  });
+};
+
+// 新開房間：fresh = { name, mode, demo }；接手房間：snap = 原房主存下的狀態
+MKHost.prototype.init = function (fresh, snap) {
+  var self = this;
+  var ready;
+  if (snap) {
+    this.room = this.makeRoom({ mode: snap.mode, demo: snap.useDemo });
+    ready = (snap.status === "lobby" ? Promise.resolve([]) : this.library(snap.useDemo).catch(function () { return []; })).then(function (songs) {
+      self.room.restore(snap, songs);
+      self.room.hostId = self.me;
+      self.room.addLog("房主換成 " + ((self.room.player(self.me) || {}).name || "新房主"));
+    });
+  } else {
+    this.room = this.makeRoom(fresh);
+    this.room.addPlayer(fresh.name, this.me);
+    ready = Promise.resolve();
+  }
+  return ready.then(function () {
+    self.listeners.push(self.fb.listen(self.base + "/actions", function (d) { self.onActions(d || {}); }));
+    self.listeners.push(self.fb.listen(self.base + "/players", function (d) { self.seen = d || {}; }));
+    self.timers.push(setInterval(function () { self.heartbeat(); }, 5000));
+    return self.flush();
+  });
+};
+
+MKHost.prototype.stop = function () {
+  this.stopped = true;
+  this.listeners.forEach(function (l) { l.close(); });
+  this.timers.forEach(function (t) { clearInterval(t); });
+  if (this.room) this.room.clearTimer();
+};
+
+MKHost.prototype.heartbeat = function () {
+  if (this.stopped) return;
+  var changed = false, now = this.fb.now(), self = this;
+  this.room.players.forEach(function (p) {
+    var s = self.seen[p.id];
+    var on = p.id === self.me || !!(s && s.seen && now - s.seen < 25000);
+    if (p.connected !== on) { p.connected = on; changed = true; }
+  });
+  if (changed) this.flush();
+  else this.fb.patch(this.base + "/meta", { hb: FB.SV }).catch(function () {});
+};
+
+MKHost.prototype.onActions = function (all) {
+  var self = this;
+  var keys = Object.keys(all).sort().filter(function (k) { return !self.done[k]; });
+  if (!keys.length) return;
+  keys.forEach(function (k) { self.done[k] = 1; });
+  this.queue = this.queue.then(function () {
+    var chain = Promise.resolve();
+    keys.forEach(function (k) { chain = chain.then(function () { return self.handle(all[k] || {}); }); });
+    return chain.then(function () {
+      var del = {};
+      keys.forEach(function (k) { del[k] = null; });
+      self.fb.patch(self.base + "/actions", del).catch(function () {});
+      return self.flush();
+    });
+  });
+};
+
+MKHost.prototype.notice = function (pid, msg) {
+  var old = this.notices[pid];
+  this.notices[pid] = { seq: (old ? old.seq : 0) + 1, msg: msg };
+};
+
+MKHost.prototype.handle = function (a) {
+  var room = this.room, pid = a.pid, self = this;
+  if (!pid || this.stopped) return Promise.resolve();
+  var p = Promise.resolve().then(function () {
+    if (a.t === "join") {
+      var me = room.player(pid);
+      if (me) { me.connected = true; return; }
+      room.addPlayer(a.name, pid);
+      delete self.rejected[pid];
+      return;
+    }
+    if (!room.player(pid)) return;
+    switch (a.t) {
+      case "start":
+        if (room.hostId !== pid) fail("只有房主可以開始遊戲");
+        return self.library(room.useDemo).then(function (songs) { room.start(pid, songs); });
+      case "play": return room.play(pid, a.cardId, a.target);
+      case "endPlay": return room.endPlay(pid);
+      case "discard": return room.discard(pid, a.ids);
+      case "act": return room.act(pid, a.a, a);
+      case "restart": return room.restart(pid);
+      case "kick": return room.removePlayer(pid, a.target);
+      case "leave": if (room.status === "lobby") room.removePlayer(pid, pid); return;
+      case "settings":
+        if (room.hostId !== pid) fail("只有房主可以改設定");
+        if (room.status !== "lobby") fail("遊戲已經開始");
+        if (a.mode === "kill" || a.mode === "relay") room.mode = a.mode;
+        if (typeof a.demo === "boolean") room.useDemo = a.demo;
+        if (a.questions) room.settings.questions = Math.max(3, Math.min(30, Number(a.questions) || 10));
+        return;
+    }
+  });
+  return p.catch(function (e) {
+    if (e instanceof GameError) {
+      self.notice(pid, e.message);
+      if (a.t === "join") self.rejected[pid] = true;
+    } else console.error(e);
+  });
+};
+
+MKHost.prototype.flush = function () {
+  var self = this;
+  if (this.flushing || this.stopped) return this.flushing || Promise.resolve();
+  this.flushing = Promise.resolve().then(function () {
+    self.flushing = false;
+    if (self.stopped) return;
+    var room = self.room, patch = { engine: JSON.stringify(room.snapshot()), "meta/hb": FB.SV };
+    room.players.forEach(function (p) {
+      var v = room.view(p.id);
+      v.notice = self.notices[p.id] || null;
+      patch["view/" + p.id] = JSON.stringify(v);
+    });
+    Object.keys(self.rejected).forEach(function (pid) {
+      if (!room.player(pid)) patch["view/" + pid] = JSON.stringify({ rejected: true, notice: self.notices[pid] || null });
+    });
+    return self.fb.patch(self.base, patch).catch(function (e) { console.error(e); });
+  });
+  return this.flushing;
+};
+
+;
+// 音樂殺 × 接歌：遊戲畫面
+(function () {
+  var CFG = window.MK_CONFIG || {};
+  var fb = new FB(CFG.firebaseUrl, CFG.apiKey);
+  var CARD = {
+    music: ["音樂卡", "指定一位對手，五選一接唱"],
+    dodge: ["閃", "被音樂卡指定時抵銷"],
+    peach: ["桃", "回一滴血，或救瀕死的人"],
+    duel: ["兩軍對決", "輪流挑歌唱，先唱錯的扣血"],
+    grab: ["搶歌", "先搶到的人唱，對錯定輸贏"],
+    singer: ["歌手對決", "輪流唱同一位歌手的歌"]
+  };
+  var TARGETED = { music: 1, duel: 1, grab: 1, singer: 1 };
+  var DIFF = { 1: "簡單", 2: "中等", 3: "困難" };
+  var MODE_NAME = { kill: "音樂殺", relay: "接歌" };
+  var SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
+  var S = null, meta = null, host = null, hostStarting = false, busy = false;
+  var sel = null, discardSel = {}, bannerSeq = null, resultSeq = null, noticeSeq = 0, libCount = null, toastTimer = null;
+  var rec = null, micTest = null, micFailed = false, listeners = [], beat = null;
+  var audio = new Audio(), audioUnlocked = false, clipKey = null, clipTimers = [];
+  audio.preload = "auto";
+  var session = null;
+  try { session = JSON.parse(localStorage.getItem("mk2_session") || "null"); } catch (e) {}
+
+  function saveSession() { try { localStorage.setItem("mk2_session", JSON.stringify(session)); } catch (e) {} }
+  function clearSession() { session = null; try { localStorage.removeItem("mk2_session"); } catch (e) {} }
+  function lastName() { try { return localStorage.getItem("mk_name") || ""; } catch (e) { return ""; } }
+  function rid(n) { var c = "abcdefghijkmnpqrstuvwxyz23456789", s = ""; for (var i = 0; i < n; i++) s += c[Math.floor(Math.random() * c.length)]; return s; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function toast(m) {
+    var t = document.getElementById("toast");
+    t.textContent = m; t.style.display = "block";
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.style.display = "none"; }, 2800);
+  }
+  function P(id) { if (!S || !S.players) return null; for (var i = 0; i < S.players.length; i++) if (S.players[i].id === id) return S.players[i]; return null; }
+  function N(id) { var p = P(id); return p ? esc(p.name) : "?"; }
+  function hearts(p) { var s = ""; for (var i = 0; i < p.maxHp; i++) s += i < p.hp ? "♥" : "♡"; return s; }
+  function myCount(type) { var n = 0; (S.hand || []).forEach(function (c) { if (c.type === type) n++; }); return n; }
+  function scoreOf(id) { var r = (S.scores || []).filter(function (x) { return x.id === id; })[0]; return r ? r.score : 0; }
+  function roomPath(x) { return "rooms/" + session.room + (x ? "/" + x : ""); }
+
+  function send(o) {
+    if (!session) return;
+    o.pid = session.pid;
+    o.ts = FB.SV;
+    fb.post(roomPath("actions"), o).catch(function (e) { toast("送出失敗：" + e.message); });
+  }
+
+  // ── 音訊：手機瀏覽器要先在點擊時解鎖一次 ──
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    try { audio.src = SILENT; var p = audio.play(); if (p && p.then) p.then(function () { audio.pause(); }).catch(function () {}); } catch (e) {}
+  }
+  function stopClip() { clipTimers.forEach(clearTimeout); clipTimers = []; try { audio.pause(); } catch (e) {} }
+  function currentClip() {
+    var pd = S && S.pending;
+    if (!pd) return null;
+    if (pd.relay && pd.step === "listen") return pd.relay.clip;
+    if (pd.sing && pd.step === "sing") return pd.sing.clip;
+    return null;
+  }
+  function syncClip() {
+    var c = currentClip();
+    var key = c ? c.url + "|" + c.at : null;
+    if (key === clipKey) return;
+    clipKey = key;
+    stopClip();
+    if (!c) return;
+    var dur = (c.to - c.from) * 1000, startIn = c.at - fb.now();
+    if (startIn + dur < 300) return;
+    audio.src = c.url;
+    try { audio.load(); } catch (e) {}
+    function go() {
+      if (clipKey !== key) return;
+      var late = Math.max(0, fb.now() - c.at) / 1000;
+      try { audio.currentTime = c.from + late; } catch (e) {}
+      var p = audio.play();
+      if (p && p.catch) p.catch(function () { toast("瀏覽器擋住了播放，點一下畫面再試"); });
+      clipTimers.push(setTimeout(function () { try { audio.pause(); } catch (e) {} }, Math.max(0, dur - late * 1000)));
+    }
+    clipTimers.push(setTimeout(function () {
+      if (audio.readyState >= 1) go(); else audio.addEventListener("loadedmetadata", go, { once: true });
+    }, Math.max(0, startIn)));
+  }
+
+  // ── 連線 ──
+  function attach() {
+    listeners.forEach(function (l) { l.close(); });
+    listeners = [];
+    listeners.push(fb.listen(roomPath("view/" + session.pid), function (d) {
+      if (typeof d !== "string") return;
+      var v = JSON.parse(d);
+      if (v.notice && v.notice.seq > noticeSeq) { noticeSeq = v.notice.seq; toast(v.notice.msg); }
+      if (v.rejected) { leaveRoom(true); return; }
+      S = v;
+      if (S.status !== "playing") { sel = null; discardSel = {}; }
+      if (sel && !(S.hand || []).some(function (c) { return c.id === sel; })) sel = null;
+      if (S.stage !== "discard" || S.turnId !== S.me) discardSel = {};
+      checkBanner(); checkResult(); syncRecording(); syncClip(); render();
+    }));
+    listeners.push(fb.listen(roomPath("meta"), function (m) {
+      meta = m;
+      if (!m) return;
+      if (m.host === session.pid && !host && !hostStarting) becomeHost();
+      if (m.host !== session.pid && host) { host.stop(); host = null; }
+    }));
+    clearInterval(beat);
+    beat = setInterval(heartbeat, 8000);
+  }
+  function heartbeat() {
+    if (!session) return;
+    fb.patch(roomPath("players/" + session.pid), { seen: FB.SV }).catch(function () {});
+    if (meta && !host && meta.hb && fb.now() - meta.hb > 20000) tryTakeover();
+  }
+  function becomeHost() {
+    if (host || hostStarting) return;
+    hostStarting = true;
+    fb.get(roomPath("engine")).then(function (str) {
+      if (!str) throw new Error("找不到房間狀態");
+      host = new MKHost(fb, session.room, session.pid);
+      return host.init(null, JSON.parse(str));
+    }).catch(function (e) { toast("接手房主失敗：" + e.message); host = null; }).then(function () { hostStarting = false; });
+  }
+  function tryTakeover() {
+    if (hostStarting) return;
+    fb.get(roomPath("players")).then(function (ps) {
+      var now = fb.now();
+      var live = Object.keys(ps || {}).map(function (k) { return { id: k, joined: ps[k].joined || 0, seen: ps[k].seen || 0 }; })
+        .filter(function (p) { return now - p.seen < 25000 && (!meta || p.id !== meta.host); })
+        .sort(function (a, b) { return a.joined - b.joined; });
+      if (!live.length || live[0].id !== session.pid) return;
+      return fb.patch(roomPath("meta"), { host: session.pid, hb: FB.SV }).then(function () { becomeHost(); });
+    }).catch(function () {});
+  }
+
+  function createRoom(name, mode, demo) {
+    if (!CFG.firebaseUrl) return toast("還沒設定 Firebase（config.js）");
+    busy = true; render();
+    var pid = rid(10), code;
+    function tryCode(n) {
+      code = String(Math.floor(1000 + Math.random() * 9000));
+      return fb.get("rooms/" + code + "/meta").then(function (m) {
+        if (m && fb.now() - (m.hb || 0) < 6 * 3600 * 1000 && n < 10) return tryCode(n + 1);
+      });
+    }
+    fb.syncClock(pid).then(function () { return tryCode(0); }).then(function () {
+      return fb.put("rooms/" + code, { meta: { host: pid, hb: FB.SV, created: FB.SV }, players: (function () { var o = {}; o[pid] = { name: name, joined: FB.SV, seen: FB.SV }; return o; })() });
+    }).then(function () {
+      session = { room: code, pid: pid, name: name };
+      saveSession();
+      host = new MKHost(fb, code, pid);
+      return host.init({ name: name, mode: mode, demo: demo });
+    }).then(function () { attach(); }).catch(function (e) { toast("開房失敗：" + e.message); session = null; })
+      .then(function () { busy = false; render(); });
+  }
+
+  function joinRoom(code, name, quiet) {
+    if (!CFG.firebaseUrl) return toast("還沒設定 Firebase（config.js）");
+    busy = true; render();
+    var reuse = session && session.room === code ? session.pid : null;
+    var pid = reuse || rid(10);
+    fb.syncClock(pid).then(function () { return fb.get("rooms/" + code + "/meta"); }).then(function (m) {
+      if (!m) throw new Error("找不到這個房間，請確認房號");
+      return fb.get("rooms/" + code + "/players/" + pid);
+    }).then(function (old) {
+      if (old) return fb.patch("rooms/" + code + "/players/" + pid, { seen: FB.SV, name: old.name || name });
+      return fb.put("rooms/" + code + "/players/" + pid, { name: name, joined: FB.SV, seen: FB.SV });
+    }).then(function () {
+      session = { room: code, pid: pid, name: name };
+      saveSession();
+      attach();
+      send({ t: "join", name: name });
+    }).catch(function (e) {
+      if (!quiet) toast(e.message);
+      if (/找不到這個房間/.test(e.message)) clearSession();
+    }).then(function () { busy = false; render(); });
+  }
+
+  function leaveRoom(rejected) {
+    if (session && !rejected) send({ t: "leave" });
+    listeners.forEach(function (l) { l.close(); });
+    listeners = [];
+    clearInterval(beat);
+    if (host) { host.stop(); host = null; }
+    stopClip();
+    clearSession();
+    S = null; meta = null; libCount = null; bannerSeq = null; resultSeq = null;
+    render();
+  }
+
+  // ── 結果提示、橫幅 ──
+  function pctText(v) { return v == null ? "未比對" : Math.round(v * 100) + "%"; }
+  function checkResult() {
+    var r = S.lastResult, seq = r ? r.seq : 0;
+    if (resultSeq === null) { resultSeq = seq; return; }
+    if (seq > resultSeq && r) {
+      resultSeq = seq;
+      var who = r.singerId === S.me ? "你" : N(r.singerId);
+      var how = r.by === "auto" ? "（歌詞 " + pctText(r.lyric) + "、旋律 " + pctText(r.melody) + "）" : r.by === "vote" ? "（投票決定）" : "";
+      var what = S.mode === "relay" ? "接唱" : "唱〈" + r.title + "〉";
+      toast(who + what + "：" + (r.verdict === "pass" ? "判定唱對" : "判定唱錯") + how);
+    }
+  }
+  function checkBanner() {
+    var b = S.banner, seq = b ? b.seq : 0;
+    if (bannerSeq === null) { bannerSeq = seq; return; }
+    if (seq > bannerSeq && b) {
+      bannerSeq = seq;
+      var el = document.getElementById("banner");
+      el.innerHTML = '<div class="big ' + S.phase + '">' + esc(b.text) + '</div><div class="small">' + esc(b.sub || "") + "</div>";
+      el.style.display = "flex";
+      setTimeout(function () { el.style.display = "none"; }, 2600);
+    }
+  }
+
+  // ── 錄音 ──
+  function singKey() {
+    var pd = S && S.pending;
+    if (!pd || pd.step !== "sing" || !pd.sing || pd.sing.singerId !== S.me) return null;
+    return pd.kind + "|" + (pd.sing.title || "") + "|" + S.timerEndsAt;
+  }
+  function syncRecording() {
+    if (rec && rec.key !== singKey()) { if (rec.ctrl && !rec.sending) rec.ctrl.stop(); rec = null; }
+  }
+  function recStart() {
+    var key = singKey();
+    if (!key || rec) return;
+    stopClip();
+    rec = { key: key, text: "", sending: false };
+    rec.ctrl = MKAudio.start({
+      onLevel: function (rms) { var m = document.getElementById("recLevel"); if (m) m.style.width = Math.min(100, rms * 600) + "%"; },
+      onText: function (t) { if (rec) rec.text = t; var el = document.getElementById("recText"); if (el) el.textContent = t; },
+      onError: function (m) { toast(m); }
+    });
+    rec.ctrl.ready.catch(function () { micFailed = true; if (rec) { rec = null; render(); } });
+    render();
+  }
+  function recStop() {
+    if (!rec || rec.sending) return;
+    rec.sending = true;
+    render();
+    var key = rec.key;
+    rec.ctrl.stop().then(function (res) {
+      if (singKey() !== key) return;
+      send({ t: "act", a: "done", analysis: res });
+    });
+  }
+  function runMicTest() {
+    if (micTest && micTest.running) return;
+    if (!MKAudio.supported()) { micTest = { result: "這個瀏覽器不能錄音，遊戲中會改用投票判定。" }; return render(); }
+    micTest = { running: true };
+    render();
+    var ctrl = MKAudio.start({
+      onLevel: function (rms) { var m = document.getElementById("testLevel"); if (m) m.style.width = Math.min(100, rms * 600) + "%"; },
+      onText: function (t) { var el = document.getElementById("testText"); if (el) el.textContent = t; },
+      onError: function (m) { micTest = { result: m }; render(); }
+    });
+    setTimeout(function () {
+      ctrl.stop().then(function (res) {
+        var voiced = res.contour.filter(function (x) { return x != null; }).length;
+        micTest = { result: "偵測到旋律 " + (voiced / 20).toFixed(1) + " 秒；語音辨識：" + (res.stt ? "可以使用，聽到「" + (res.transcript || "（沒有聽到內容）") + "」" : "這個瀏覽器不支援，只會比對旋律") };
+        render();
+      });
+    }, 6000);
+  }
+
+  // ── 畫面 ──
+  function render() {
+    var app = document.getElementById("app");
+    var keep = {}, active = document.activeElement && document.activeElement.id;
+    app.querySelectorAll("input[id]").forEach(function (el) { keep[el.id] = el.type === "checkbox" ? el.checked : el.value; });
+    var html;
+    if (!session || !S) html = homeView();
+    else if (S.status === "lobby") html = lobbyView();
+    else html = gameView();
+    app.innerHTML = html;
+    Object.keys(keep).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      if (el.type === "checkbox") el.checked = keep[id]; else el.value = keep[id];
+    });
+    if (active) { var a = document.getElementById(active); if (a) a.focus(); }
+    tick();
+  }
+
+  var homeMode = "kill";
+  function homeView() {
+    var h = '<h1>音樂<span>殺</span></h1><p class="sub">出牌、搶唱、接歌。唱錯扣血，最後留下來的人獲勝。</p>';
+    if (session && !S) h += '<div class="card">正在連回房間 ' + esc(session.room) + '…<p><button class="btn small ghost" data-a="forget">不連了，回首頁</button></p></div>';
+    h += '<div class="card"><h2>你的暱稱</h2><input id="name" class="field" maxlength="12" placeholder="例如：全零" value="' + esc(lastName()) + '"></div>';
+    h += '<div class="card"><h2>加入房間</h2><input id="room" class="field" inputmode="numeric" maxlength="4" placeholder="輸入四位數房號"><button class="btn primary full" data-a="join" ' + (busy ? "disabled" : "") + '>加入房間</button></div>';
+    h += '<div class="card"><h2>建立新房間</h2><div class="seg"><button data-a="homeMode" data-v="kill" class="' + (homeMode === "kill" ? "on" : "") + '">音樂殺</button><button data-a="homeMode" data-v="relay" class="' + (homeMode === "relay" ? "on" : "") + '">接歌</button></div>';
+    h += '<div class="muted small-t">' + (homeMode === "kill" ? "卡牌對戰：出音樂卡指定對手唱歌，唱錯扣血。" : "大家一起聽一段原曲，片段停下後搶唱下一句，唱對得分。") + "</div>";
+    h += '<label class="check"><input type="checkbox" id="demo"> 使用示範曲庫（曲庫還沒建好時先試玩）</label><button class="btn full" data-a="create" ' + (busy ? "disabled" : "") + ">建立房間</button></div>";
+    h += '<p class="muted small-t">曲庫在 <a href="admin.html">曲庫管理</a> 頁面新增。</p>';
+    return h;
+  }
+
+  function lobbyView() {
+    var isHost = S.hostId === S.me;
+    if (libCount === null) { libCount = -1; fb.get("songs").then(function (d) { libCount = Object.keys(d || {}).length; render(); }).catch(function () {}); }
+    var h = '<div class="topbar"><span class="pill">等待室</span><span class="pill">' + MODE_NAME[S.mode] + "</span></div>";
+    h += '<div class="card" style="text-align:center"><div class="muted">房號</div><div class="lobby-code">' + esc(S.code) + '</div><div class="muted small-t">請大家打開同一個網址，輸入這個房號</div></div>';
+    h += '<div class="card"><h2>玩家（' + S.players.length + " / 8）</h2>";
+    S.players.forEach(function (p) {
+      h += '<div class="list-pl"><div class="row"><b>' + esc(p.name) + "</b>" + (p.id === S.hostId ? '<span class="tag host">房主</span>' : "") + (p.id === S.me ? '<span class="tag me">你</span>' : "") + (p.connected ? "" : '<span class="tag">離線</span>') + "</div>";
+      if (isHost && p.id !== S.me) h += '<button class="btn small ghost" data-a="kick" data-id="' + p.id + '">移除</button>';
+      h += "</div>";
+    });
+    h += "</div>";
+    h += '<div class="card"><h2>遊戲設定</h2>';
+    if (isHost) {
+      h += '<div class="seg"><button data-a="setMode" data-v="kill" class="' + (S.mode === "kill" ? "on" : "") + '">音樂殺</button><button data-a="setMode" data-v="relay" class="' + (S.mode === "relay" ? "on" : "") + '">接歌</button></div>';
+      if (S.mode === "relay") {
+        h += '<div class="muted small-t">題數</div><div class="seg">' + [5, 10, 15, 20].map(function (n) { return '<button data-a="setQ" data-v="' + n + '" class="' + (S.qTotalSetting === n ? "on" : "") + '">' + n + " 題</button>"; }).join("") + "</div>";
+      }
+      h += '<label class="check"><input type="checkbox" data-a="setDemo" ' + (S.useDemo ? "checked" : "") + "> 使用示範曲庫</label>";
+    } else h += '<div class="muted small-t">玩法：' + MODE_NAME[S.mode] + (S.mode === "relay" ? "，" + S.qTotalSetting + " 題" : "") + "</div>";
+    h += '<div class="muted small-t">' + (S.useDemo ? "這局使用示範曲庫（歌名與歌詞都是示範文字）。" : "這局使用你的曲庫" + (libCount >= 0 ? "，目前共 " + libCount + " 首。" : "。")) + "</div></div>";
+    h += '<div class="card"><h2>麥克風測試</h2><div class="muted small-t">按下後唱六秒，確認系統聽得到旋律和歌詞。</div>';
+    if (micTest && micTest.running) h += '<div class="meter"><i id="testLevel"></i></div><div class="heard" id="testText"></div><div class="muted small-t"><span class="rec-dot"></span>錄音中…</div>';
+    else h += '<p><button class="btn small" data-a="micTest">開始測試</button></p>' + (micTest && micTest.result ? '<div class="heard">' + esc(micTest.result) + "</div>" : "");
+    h += "</div>";
+    var minP = S.mode === "relay" ? 1 : 2;
+    if (isHost) h += '<button class="btn primary full" data-a="start" ' + (S.players.length < minP ? "disabled" : "") + ">" + (S.players.length < minP ? "至少需要兩位玩家" : "開始遊戲") + "</button>";
+    else h += '<div class="card muted" style="text-align:center">等待房主開始遊戲…</div>';
+    h += '<p><button class="btn ghost small" data-a="leave">離開房間</button></p>';
+    return h;
+  }
+
+  function gameView() {
+    var relay = S.mode === "relay";
+    var h = '<div class="topbar"><span class="pill">房號 ' + esc(S.code) + "</span>" + (relay ? '<span class="pill">第 ' + S.qIdx + " / " + S.qTotal + " 題</span>" : '<span class="pill">第 ' + S.round + " 輪</span>") + '<span class="pill ' + S.phase + '">' + esc(S.phaseName) + "</span>" + (relay ? "" : '<span class="pill">牌堆 ' + S.deckCount + "</span>") + "</div>";
+    var targetMode = !relay && !!sel && S.turnId === S.me && !S.pending;
+    h += '<div class="players">';
+    S.players.forEach(function (p) {
+      var cls = "pl" + (p.id === S.turnId ? " turn" : "") + (p.alive ? "" : " dead");
+      var pickable = targetMode && p.alive && p.id !== S.me;
+      if (pickable) cls += " pickable";
+      h += "<" + (pickable ? 'button data-a="target" data-id="' + p.id + '"' : "div") + ' class="' + cls + '">';
+      h += '<div class="nm">' + esc(p.name) + (p.id === S.me ? ' <span class="tag me">你</span>' : "") + "</div>";
+      if (relay) h += '<div class="hp" style="color:var(--warn)">' + scoreOf(p.id) + " 分</div>";
+      else h += '<div class="hp">' + (p.alive ? hearts(p) : "淘汰") + "</div>";
+      h += '<div class="meta">' + (relay ? "" : "手牌 " + p.handCount + (p.id === S.turnId ? " · 回合中" : "")) + (p.connected ? "" : " · 離線") + "</div>";
+      h += "</" + (pickable ? "button" : "div") + ">";
+    });
+    h += "</div>";
+    h += '<div class="stage">' + (relay ? relayView() : stageView(targetMode)) + "</div>";
+    if (!relay) h += handView();
+    h += '<details class="card"><summary>對局紀錄</summary><div class="log">' + S.log.slice().reverse().map(function (l) { return "<div>" + esc(l.text) + "</div>"; }).join("") + "</div></details>";
+    h += '<p><button class="btn ghost small" data-a="leave">離開房間</button></p>';
+    if (S.status === "ended") {
+      h += '<div class="overlay"><div class="big warm">' + N(S.winnerId) + '</div><div class="small">獲勝！</div>';
+      if (relay) {
+        var rank = S.players.slice().sort(function (a, b) { return scoreOf(b.id) - scoreOf(a.id); });
+        h += '<div class="ranklist">' + rank.map(function (p, i) { return "<div><span>" + (i + 1) + ". " + esc(p.name) + "</span><b>" + scoreOf(p.id) + " 分</b></div>"; }).join("") + "</div>";
+      }
+      if (S.hostId === S.me) h += '<p><button class="btn primary" data-a="restart">回到等待室再來一局</button></p>';
+      else h += '<p class="muted">等待房主開下一局</p>';
+      h += "</div>";
+    }
+    return h;
+  }
+
+  function timerBar() {
+    if (!S.timerEndsAt) return "";
+    var total = Math.max(1, S.timerEndsAt - S.now);
+    return '<div class="timer"><i data-ends="' + S.timerEndsAt + '" data-total="' + total + '"></i></div><div class="timer-t" data-ends-t="' + S.timerEndsAt + '"></div>';
+  }
+  function diffTag(d) { return '<span class="diff d' + d + '">' + DIFF[d] + "</span>"; }
+  function optBtn(s, action, enabled, used) {
+    return '<button class="opt' + (used ? " used" : "") + '" ' + (enabled && !used ? 'data-a="' + action + '" data-id="' + esc(s.id) + '"' : "disabled") + '><span><div class="ti">' + esc(s.title) + '</div><div class="ar">' + esc(s.artist) + "</div></span>" + diffTag(s.difficulty) + "</button>";
+  }
+
+  // 唱歌與投票（兩種玩法共用）
+  function singView(pd) {
+    var me = S.me, h = "";
+    var sg = pd.sing, singing = sg.singerId === me;
+    h += '<div class="head">🎤 ' + N(sg.singerId) + (pd.step === "sing" ? " 正在唱" : " 唱完了，開始投票") + "</div>";
+    if (!sg.hideTitle) h += '<div class="desc">〈' + esc(sg.title) + "〉" + esc(sg.artist) + (sg.noPrompt ? "（歌手對決：自由選唱）" : "") + "</div>";
+    if (sg.clip && pd.step === "sing" && fb.now() < sg.clip.at + (sg.clip.to - sg.clip.from) * 1000) h += '<div class="desc">🔊 先播一段原曲，播完接著唱</div>';
+    if (sg.prompt) h += '<div class="lyric"><span class="lb">提示歌詞</span>' + esc(sg.prompt) + "</div>";
+    if (sg.answer) h += '<div class="lyric answer"><span class="lb">答案歌詞（給評審看）</span>' + esc(sg.answer) + "</div>";
+    else if (singing && sg.prompt && pd.step === "sing") h += '<div class="desc">請接著提示歌詞唱下去！</div>';
+    h += timerBar();
+    var J = S.judge, rule = (J.mode === "all" ? "旋律和歌詞兩項都要過關" : "旋律或歌詞任一項過關") + (sg.noPrompt || sg.hasMelody ? "" : "（這題還沒有參考旋律，只比對歌詞）");
+    if (pd.step === "sing") {
+      if (singing) {
+        if (!MKAudio.supported() || micFailed) {
+          h += '<div class="desc">' + (micFailed ? "沒辦法使用麥克風" : "這個瀏覽器不能錄音") + "，唱完後改用投票判定。</div>";
+          h += '<div class="row"><button class="btn primary" data-a="act" data-v="done">唱完了</button><button class="btn ghost" data-a="act" data-v="giveup">放棄（算唱錯）</button></div>';
+        } else if (!rec) {
+          h += '<div class="desc">按下「開始唱」會開始錄音，系統自動比對。' + esc(rule) + "</div>";
+          h += '<div class="row"><button class="btn primary" data-a="recStart">🎙 開始唱</button><button class="btn ghost" data-a="act" data-v="giveup">放棄（算唱錯）</button></div>';
+        } else if (rec.sending) h += '<div class="desc">分析中…</div>';
+        else {
+          h += '<div class="desc"><span class="rec-dot"></span>錄音中，唱完按「唱完了」；時間到會自動送出</div><div class="meter"><i id="recLevel"></i></div><div class="heard" id="recText">' + esc(rec.text) + "</div>";
+          h += '<div class="row"><button class="btn primary" data-a="recStop">唱完了</button><button class="btn ghost" data-a="act" data-v="giveup">放棄（算唱錯）</button></div>';
+        }
+      } else h += '<div class="desc">仔細聽。系統會自動判定，分數接近門檻時才請大家投票。<br>' + esc(rule) + "</div>";
+    } else {
+      if (pd.scores && pd.scores.lyric == null && pd.scores.melody == null) h += '<div class="desc">這次沒辦法自動比對（沒有參考旋律，也沒有語音辨識結果），請大家投票</div>';
+      else if (pd.scores) h += '<div class="desc">自動比對分數接近門檻，請大家決定</div><div class="scores"><span class="score">歌詞 ' + pctText(pd.scores.lyric) + '</span><span class="score">旋律 ' + pctText(pd.scores.melody) + "</span></div>" + (pd.scores.transcript ? '<div class="heard">系統聽到：' + esc(pd.scores.transcript) + "</div>" : "");
+      var voter = (pd.voters || []).indexOf(me) >= 0;
+      if (voter && pd.myVote === null) h += '<div class="vote-row"><button class="btn good" data-a="vote" data-v="1">唱對了</button><button class="btn bad" data-a="vote" data-v="0">唱錯了</button></div>';
+      else h += '<div class="desc">' + (voter ? "你投了「" + (pd.myVote ? "唱對了" : "唱錯了") + "」，" : "") + "等待投票（" + (pd.voted || []).length + " / " + (pd.voters || []).length + "）</div>";
+    }
+    return h;
+  }
+
+  function relayView() {
+    var pd = S.pending, me = S.me, h = "";
+    if (S.status === "ended") return '<div class="head">接歌結束</div>';
+    if (!pd || !pd.relay) return '<div class="head">準備下一題…</div>';
+    var r = pd.relay;
+    if (pd.step === "sing" || pd.step === "vote") {
+      if (!pd.sing.prompt) pd.sing.prompt = r.prompt;
+      return singView(pd);
+    }
+    h += '<div class="head">第 ' + S.qIdx + " 題" + (S.qIdx === S.qTotal ? "（最後一題，分數加倍）" : "") + "</div>";
+    if (pd.step === "reveal") {
+      var rv = r.reveal || {};
+      h += '<div class="reveal-title">〈' + esc(rv.title) + "〉</div><div class=\"desc\">" + esc(rv.artist) + "</div>";
+      h += '<div class="lyric"><span class="lb">提示歌詞</span>' + esc(r.prompt) + '</div><div class="lyric answer"><span class="lb">下一句</span>' + esc(rv.answer) + "</div>";
+      h += rv.gain ? '<div class="gain">' + N(rv.gain.pid) + " 接對了，+" + rv.gain.pts + " 分</div>" : '<div class="desc">這題沒有人接對</div>';
+      return h + timerBar();
+    }
+    h += '<div class="lyric"><span class="lb">提示歌詞</span>' + esc(r.prompt) + "</div>";
+    if (pd.step === "listen") {
+      h += '<div class="desc">' + (r.clip ? "🔊 仔細聽，片段播完就能搶唱" : "這題沒有原曲片段，看提示歌詞準備搶唱") + "</div>" + timerBar();
+      h += '<button class="bigbtn" disabled>🙋 搶唱</button>';
+      return h;
+    }
+    var tried = (r.tried || []).indexOf(me) >= 0;
+    if (r.tried && r.tried.length) h += '<div class="desc">已經唱錯：' + r.tried.map(N).join("、") + "</div>";
+    h += timerBar();
+    h += tried ? '<button class="bigbtn" disabled>這題你已經唱過了</button>' : '<button class="bigbtn" data-a="relayGrab">🙋 搶唱！</button>';
+    return h;
+  }
+
+  function stageView(targetMode) {
+    var pd = S.pending, me = S.me, h = "";
+    if (S.status === "ended") return '<div class="head">遊戲結束</div>';
+    if (!pd) {
+      if (S.turnId === me) {
+        if (S.stage === "discard") {
+          var need = S.hand.length - P(me).hp, picked = Object.keys(discardSel).length;
+          h += '<div class="head">棄牌階段</div><div class="desc">手牌不能多於血量，請點選 ' + need + " 張牌棄掉（已選 " + picked + " 張）</div>";
+          h += '<button class="btn primary" data-a="discard" ' + (picked === need ? "" : "disabled") + ">確認棄牌</button>";
+        } else if (targetMode) {
+          var c = S.hand.filter(function (x) { return x.id === sel; })[0];
+          h += '<div class="head">選擇要指定的對手</div><div class="desc">準備出「' + CARD[c.type][0] + "」，點上方閃爍的玩家</div>";
+          h += '<button class="btn ghost" data-a="cancelSel">取消</button>';
+        } else {
+          h += '<div class="head">你的回合</div><div class="desc">點下方的手牌出牌，出完按「結束出牌」</div>';
+          h += '<button class="btn primary" data-a="endPlay">結束出牌</button>';
+        }
+      } else {
+        h += '<div class="head">等待 ' + N(S.turnId) + " 出牌</div><div class=\"desc\">" + (S.stage === "discard" ? "正在棄牌" : "出牌階段") + "</div>";
+      }
+      return h;
+    }
+    if (pd.kind === "dying") {
+      h += '<div class="head">' + N(pd.victim) + " 瀕死！</div>";
+      if (pd.askId === me) {
+        h += '<div class="desc">' + (pd.victim === me ? "要出桃自救嗎？" : "要出桃救他嗎？") + "</div>" + timerBar();
+        h += '<div class="row"><button class="btn good" data-a="act" data-v="peach">出桃救援</button><button class="btn" data-a="act" data-v="pass">不救</button></div>';
+      } else h += '<div class="desc">等待 ' + N(pd.askId) + " 決定是否出桃</div>" + timerBar();
+      return h;
+    }
+    if (pd.step === "sing" || pd.step === "vote") return singView(pd);
+    if (pd.kind === "music") {
+      if (pd.step === "respond") {
+        if (pd.target === me) {
+          h += '<div class="head">' + N(pd.from) + " 對你出了音樂卡！</div><div class=\"desc\">出閃可以躲過，否則要選一首歌接唱</div>";
+          h += '<div class="row">' + (myCount("dodge") ? '<button class="btn" data-a="act" data-v="dodge">出閃</button>' : "") + '<button class="btn primary" data-a="act" data-v="accept">接受挑戰，去選歌</button></div>';
+        } else h += '<div class="head">' + N(pd.from) + " 對 " + N(pd.target) + " 出了音樂卡</div><div class=\"desc\">等待 " + N(pd.target) + " 回應</div>";
+      } else {
+        if (pd.target === me) {
+          h += '<div class="head">從五首歌裡選一首你會唱的</div><div class="opts">' + pd.options.map(function (s) { return optBtn(s, "choose", true, false); }).join("") + "</div>";
+          h += '<button class="btn ghost small" data-a="act" data-v="giveup">都不會唱（扣一滴血）</button>';
+        } else h += '<div class="head">' + N(pd.target) + " 正在選歌</div><div class=\"opts\">" + pd.options.map(function (s) { return optBtn(s, "", false, false); }).join("") + "</div>";
+      }
+      return h;
+    }
+    if (pd.kind === "duel") {
+      var my = pd.turn === me;
+      h += '<div class="head">兩軍對決：' + N(pd.from) + " vs " + N(pd.target) + "</div>";
+      h += '<div class="desc">' + (my ? "輪到你挑一首會唱的歌" : "輪到 " + N(pd.turn) + " 挑歌") + "</div>";
+      h += '<div class="opts">' + pd.options.map(function (s) { return optBtn(s, "pick", my, (pd.used || []).indexOf(s.id) >= 0); }).join("") + "</div>";
+      if (my) h += '<button class="btn ghost small" data-a="act" data-v="giveup">認輸（扣一滴血）</button>';
+      return h;
+    }
+    if (pd.kind === "grab") {
+      var mine = pd.from === me || pd.target === me;
+      h += '<div class="head">搶歌：' + N(pd.from) + " vs " + N(pd.target) + "</div>";
+      h += '<div class="desc">' + (mine ? "先點到的人唱！唱對對手扣血，唱錯自己扣血" : "看誰手速快") + "</div>" + timerBar();
+      h += '<div class="opts">' + pd.options.map(function (s) { return optBtn(s, "grab", mine, false); }).join("") + "</div>";
+      return h;
+    }
+    if (pd.kind === "singer") {
+      var mt = pd.turn === me;
+      h += '<div class="head">歌手對決：' + esc(pd.artist) + "</div>";
+      h += '<div class="desc">' + N(pd.from) + " vs " + N(pd.target) + "，只算曲庫裡的歌（共 " + pd.total + " 首）。" + (mt ? "輪到你：先輸入歌名再開唱" : "輪到 " + N(pd.turn)) + "</div>";
+      if ((pd.usedTitles || []).length) h += '<div class="desc">已唱過：' + pd.usedTitles.map(esc).join("、") + "</div>";
+      if (mt) {
+        h += '<div class="row"><input id="songTitle" class="field grow" style="margin:0" placeholder="輸入要唱的歌名"><button class="btn primary" data-a="sname">確定</button></div>';
+        h += '<p><button class="btn ghost small" data-a="act" data-v="giveup">接不下去（扣一滴血）</button></p>';
+      }
+      return h;
+    }
+    return "";
+  }
+
+  function handView() {
+    var me = P(S.me);
+    if (!me || !me.alive) return '<div class="card muted">你已經被淘汰，可以繼續觀戰。</div>';
+    var discarding = S.turnId === S.me && S.stage === "discard" && !S.pending;
+    var h = '<div class="hand-head"><b>我的手牌（' + S.hand.length + '）</b><span class="muted small-t">' + (discarding ? "點選要棄掉的牌" : "") + "</span></div>";
+    h += '<div class="hand">';
+    S.hand.forEach(function (c) {
+      var cls = "hc " + c.type + (sel === c.id ? " sel" : "") + (discardSel[c.id] ? " discard-sel" : "");
+      h += '<button class="' + cls + '" data-a="card" data-id="' + c.id + '"><span class="cn">' + CARD[c.type][0] + '</span><span class="cd">' + CARD[c.type][1] + "</span></button>";
+    });
+    if (!S.hand.length) h += '<div class="muted small-t">沒有手牌</div>';
+    return h + "</div>";
+  }
+
+  function tick() {
+    var now = fb.now();
+    if (rec && !rec.sending && S && S.timerEndsAt && now > S.timerEndsAt - 1500) recStop();
+    document.querySelectorAll("[data-ends]").forEach(function (el) {
+      var ends = +el.getAttribute("data-ends"), total = +el.getAttribute("data-total") || 1;
+      el.style.width = Math.max(0, Math.min(100, ((ends - now) / total) * 100)) + "%";
+    });
+    document.querySelectorAll("[data-ends-t]").forEach(function (el) {
+      el.textContent = "剩 " + Math.max(0, Math.ceil((+el.getAttribute("data-ends-t") - now) / 1000)) + " 秒";
+    });
+  }
+  setInterval(tick, 250);
+
+  // ── 操作 ──
+  document.addEventListener("click", function (e) {
+    unlockAudio();
+    var b = e.target.closest("[data-a]");
+    if (!b || b.disabled) return;
+    var a = b.getAttribute("data-a"), id = b.getAttribute("data-id"), v = b.getAttribute("data-v");
+    if (a === "setDemo") return;
+    if (a === "homeMode") { homeMode = v; return render(); }
+    if (a === "forget") { clearSession(); S = null; return render(); }
+    if (a === "create" || a === "join") {
+      var name = (document.getElementById("name").value || "").trim();
+      if (!name) return toast("請先輸入暱稱");
+      try { localStorage.setItem("mk_name", name); } catch (x) {}
+      if (a === "create") return createRoom(name, homeMode, document.getElementById("demo").checked);
+      var room = (document.getElementById("room").value || "").trim();
+      if (!/^\d{4}$/.test(room)) return toast("房號是四位數字");
+      return joinRoom(room, name);
+    }
+    if (a === "start") return send({ t: "start" });
+    if (a === "setMode") return send({ t: "settings", mode: v });
+    if (a === "setQ") return send({ t: "settings", questions: Number(v) });
+    if (a === "recStart") return recStart();
+    if (a === "recStop") return recStop();
+    if (a === "micTest") return runMicTest();
+    if (a === "kick") return send({ t: "kick", target: id });
+    if (a === "leave") return leaveRoom();
+    if (a === "restart") { libCount = null; return send({ t: "restart" }); }
+    if (a === "endPlay") return send({ t: "endPlay" });
+    if (a === "cancelSel") { sel = null; return render(); }
+    if (a === "discard") return send({ t: "discard", ids: Object.keys(discardSel) });
+    if (a === "act") return send({ t: "act", a: v });
+    if (a === "vote") return send({ t: "act", a: "vote", ok: v === "1" });
+    if (a === "relayGrab") { b.disabled = true; return send({ t: "act", a: "grab" }); }
+    if (a === "choose" || a === "pick" || a === "grab") return send({ t: "act", a: a, songId: id });
+    if (a === "sname") {
+      var t = (document.getElementById("songTitle").value || "").trim();
+      if (!t) return toast("請輸入歌名");
+      return send({ t: "act", a: "name", title: t });
+    }
+    if (a === "target") { var cid = sel; sel = null; return send({ t: "play", cardId: cid, target: id }); }
+    if (a === "card") return onCard(id);
+  });
+  document.addEventListener("change", function (e) {
+    if (e.target.getAttribute && e.target.getAttribute("data-a") === "setDemo") send({ t: "settings", demo: e.target.checked });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    if (e.target.id === "songTitle") { var b = document.querySelector('[data-a="sname"]'); if (b) b.click(); }
+    if (e.target.id === "room") { var j = document.querySelector('[data-a="join"]'); if (j) j.click(); }
+  });
+
+  function onCard(id) {
+    var c = S.hand.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    var myTurn = S.turnId === S.me && S.status === "playing";
+    if (myTurn && S.stage === "discard" && !S.pending) {
+      if (discardSel[id]) delete discardSel[id]; else discardSel[id] = 1;
+      return render();
+    }
+    if (!myTurn) return toast("還沒輪到你出牌");
+    if (S.pending) return toast("請先完成目前的互動");
+    if (c.type === "dodge") return toast("閃只能在被音樂卡指定時使用");
+    if (c.type === "peach") return send({ t: "play", cardId: id });
+    if (TARGETED[c.type]) {
+      var opp = S.players.filter(function (p) { return p.alive && p.id !== S.me; });
+      if (opp.length === 1) return send({ t: "play", cardId: id, target: opp[0].id });
+      sel = sel === id ? null : id;
+      return render();
+    }
+  }
+
+  window.MK_DEBUG = function () { return { host: host ? { stopped: host.stopped, timers: host.timers.length, kind: host.room && host.room.timerKind } : null, hostStarting: hostStarting, meta: meta, pid: session && session.pid }; };
+  render();
+  if (session) joinRoom(session.room, session.name, true);
+})();
+
+</script>
+</body>
+</html>
