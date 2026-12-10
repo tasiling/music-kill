@@ -13,6 +13,7 @@
   var TARGETED = { music: 1, duel: 1, grab: 1, singer: 1 };
   var DIFF = { 1: "簡單", 2: "中等", 3: "困難" };
   var MODE_NAME = { kill: "音樂殺", relay: "接歌" };
+  var CATS = [["zh", "華語"], ["tw", "台語"], ["yue", "粵語"], ["en", "西洋"], ["kr", "韓語"], ["jp", "日語"], ["ot", "其他"]];
   var SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
   var S = null, meta = null, host = null, hostStarting = false, busy = false;
@@ -293,14 +294,13 @@
     h += '<div class="card"><h2>加入房間</h2><input id="room" class="field" inputmode="numeric" maxlength="4" placeholder="輸入四位數房號"><button class="btn primary full" data-a="join" ' + (busy ? "disabled" : "") + '>加入房間</button></div>';
     h += '<div class="card"><h2>建立新房間</h2><div class="seg"><button data-a="homeMode" data-v="kill" class="' + (homeMode === "kill" ? "on" : "") + '">音樂殺</button><button data-a="homeMode" data-v="relay" class="' + (homeMode === "relay" ? "on" : "") + '">接歌</button></div>';
     h += '<div class="muted small-t">' + (homeMode === "kill" ? "卡牌對戰：出音樂卡指定對手唱歌，唱錯扣血。" : "大家一起聽一段原曲，片段停下後搶唱下一句，唱對得分。") + "</div>";
-    h += '<label class="check"><input type="checkbox" id="demo"> 使用示範曲庫（曲庫還沒建好時先試玩）</label><button class="btn full" data-a="create" ' + (busy ? "disabled" : "") + ">建立房間</button></div>";
+    h += '<button class="btn full" data-a="create" ' + (busy ? "disabled" : "") + ">建立房間</button></div>";
     h += '<p class="muted small-t">曲庫在 <a href="admin.html">曲庫管理</a> 頁面新增。</p>';
     return h;
   }
 
   function lobbyView() {
     var isHost = S.hostId === S.me;
-    if (libCount === null) { libCount = -1; fb.get("songs").then(function (d) { libCount = Object.keys(d || {}).length; render(); }).catch(function () {}); }
     var h = '<div class="topbar"><span class="pill">等待室</span><span class="pill">' + MODE_NAME[S.mode] + "</span></div>";
     h += '<div class="card" style="text-align:center"><div class="muted">房號</div><div class="lobby-code">' + esc(S.code) + '</div><div class="muted small-t">請大家打開同一個網址，輸入這個房號</div></div>';
     h += '<div class="card"><h2>玩家（' + S.players.length + " / 8）</h2>";
@@ -316,9 +316,14 @@
       if (S.mode === "relay") {
         h += '<div class="muted small-t">題數</div><div class="seg">' + [5, 10, 15, 20].map(function (n) { return '<button data-a="setQ" data-v="' + n + '" class="' + (S.qTotalSetting === n ? "on" : "") + '">' + n + " 題</button>"; }).join("") + "</div>";
       }
-      h += '<label class="check"><input type="checkbox" data-a="setDemo" ' + (S.useDemo ? "checked" : "") + "> 使用示範曲庫</label>";
+      h += '<div class="muted small-t">曲庫</div><div class="seg"><button data-a="setDemo" data-v="0" class="' + (S.useDemo ? "" : "on") + '">內建歌單</button><button data-a="setDemo" data-v="1" class="' + (S.useDemo ? "on" : "") + '">示範曲庫</button></div>';
+      if (!S.useDemo) {
+        var cs = (S.lib && S.lib.cats) || ["zh"];
+        h += '<div class="muted small-t">語言（可複選）</div><div class="seg wrap">' + CATS.map(function (c) { return '<button data-a="setCat" data-v="' + c[0] + '" class="' + (cs.indexOf(c[0]) >= 0 ? "on" : "") + '">' + c[1] + "</button>"; }).join("") + "</div>";
+      }
     } else h += '<div class="muted small-t">玩法：' + MODE_NAME[S.mode] + (S.mode === "relay" ? "，" + S.qTotalSetting + " 題" : "") + "</div>";
-    h += '<div class="muted small-t">' + (S.useDemo ? "這局使用示範曲庫（歌名與歌詞都是示範文字）。" : "這局使用你的曲庫" + (libCount >= 0 ? "，目前共 " + libCount + " 首。" : "。")) + "</div></div>";
+    var catNames = ((S.lib && S.lib.cats) || ["zh"]).map(function (c) { return (CATS.filter(function (x) { return x[0] === c; })[0] || [c, c])[1]; }).join("、");
+    h += '<div class="muted small-t">' + (S.useDemo ? "這局使用示範曲庫（歌名與歌詞都是示範文字，沒有原曲片段）。" : "這局使用內建歌單（" + esc(catNames) + "）" + (S.lib && S.lib.count != null ? "，共 " + S.lib.count + " 首" + (S.lib.mine ? "，含你自己加的 " + S.lib.mine + " 首" : "") : "，讀取中…") + "。每題會先播一段原曲。") + "</div></div>";
     h += '<div class="card"><h2>麥克風測試</h2><div class="muted small-t">按下後唱六秒，確認系統聽得到旋律和歌詞。</div>';
     if (micTest && micTest.running) h += '<div class="meter"><i id="testLevel"></i></div><div class="heard" id="testText"></div><div class="muted small-t"><span class="rec-dot"></span>錄音中…</div>';
     else h += '<p><button class="btn small" data-a="micTest">開始測試</button></p>' + (micTest && micTest.result ? '<div class="heard">' + esc(micTest.result) + "</div>" : "");
@@ -384,8 +389,12 @@
     if (sg.prompt) h += '<div class="lyric"><span class="lb">提示歌詞</span>' + esc(sg.prompt) + "</div>";
     if (sg.answer) h += '<div class="lyric answer"><span class="lb">答案歌詞（給評審看）</span>' + esc(sg.answer) + "</div>";
     else if (singing && sg.prompt && pd.step === "sing") h += '<div class="desc">請接著提示歌詞唱下去！</div>';
+    else if (!sg.prompt && !sg.noPrompt && pd.step === "sing") h += '<div class="desc">' + (singing ? "原曲停下的地方，接著唱下去！" : "聽原曲停在哪裡，看他接不接得下去") + "</div>";
     h += timerBar();
-    var J = S.judge, rule = (J.mode === "all" ? "旋律和歌詞兩項都要過關" : "旋律或歌詞任一項過關") + (sg.noPrompt || sg.hasMelody ? "" : "（這題還沒有參考旋律，只比對歌詞）");
+    var J = S.judge, rule;
+    if (!sg.noPrompt && !sg.hasLyrics && !sg.hasMelody) rule = "這首還沒有歌詞和參考旋律，唱完由大家投票；判定唱對後會記下旋律，下次就能自動比對。";
+    else if (!sg.noPrompt && !sg.hasLyrics) rule = "這首用旋律比對。";
+    else rule = (J.mode === "all" ? "旋律和歌詞兩項都要過關" : "旋律或歌詞任一項過關") + (sg.noPrompt || sg.hasMelody ? "" : "（這題還沒有參考旋律，只比對歌詞）");
     if (pd.step === "sing") {
       if (singing) {
         if (!MKAudio.supported() || micFailed) {
@@ -422,14 +431,16 @@
     h += '<div class="head">第 ' + S.qIdx + " 題" + (S.qIdx === S.qTotal ? "（最後一題，分數加倍）" : "") + "</div>";
     if (pd.step === "reveal") {
       var rv = r.reveal || {};
+      if (rv.art) h += '<img class="cover" src="' + esc(rv.art) + '" alt="" onerror="this.remove()">';
       h += '<div class="reveal-title">〈' + esc(rv.title) + "〉</div><div class=\"desc\">" + esc(rv.artist) + "</div>";
-      h += '<div class="lyric"><span class="lb">提示歌詞</span>' + esc(r.prompt) + '</div><div class="lyric answer"><span class="lb">下一句</span>' + esc(rv.answer) + "</div>";
+      if (r.prompt) h += '<div class="lyric"><span class="lb">提示歌詞</span>' + esc(r.prompt) + "</div>";
+      if (rv.answer) h += '<div class="lyric answer"><span class="lb">下一句</span>' + esc(rv.answer) + "</div>";
       h += rv.gain ? '<div class="gain">' + N(rv.gain.pid) + " 接對了，+" + rv.gain.pts + " 分</div>" : '<div class="desc">這題沒有人接對</div>';
       return h + timerBar();
     }
-    h += '<div class="lyric"><span class="lb">提示歌詞</span>' + esc(r.prompt) + "</div>";
+    if (r.prompt) h += '<div class="lyric"><span class="lb">提示歌詞</span>' + esc(r.prompt) + "</div>";
     if (pd.step === "listen") {
-      h += '<div class="desc">' + (r.clip ? "🔊 仔細聽，片段播完就能搶唱" : "這題沒有原曲片段，看提示歌詞準備搶唱") + "</div>" + timerBar();
+      h += '<div class="desc">' + (r.clip ? "🔊 仔細聽，原曲停下後搶唱，接著唱下去" : "這題沒有原曲片段，看提示歌詞準備搶唱") + "</div>" + timerBar();
       h += '<button class="bigbtn" disabled>🙋 搶唱</button>';
       return h;
     }
@@ -547,14 +558,19 @@
     var b = e.target.closest("[data-a]");
     if (!b || b.disabled) return;
     var a = b.getAttribute("data-a"), id = b.getAttribute("data-id"), v = b.getAttribute("data-v");
-    if (a === "setDemo") return;
+    if (a === "setDemo") return send({ t: "settings", demo: v === "1" });
+    if (a === "setCat") {
+      var cur = ((S.lib && S.lib.cats) || ["zh"]).slice(), i = cur.indexOf(v);
+      if (i >= 0) { if (cur.length === 1) return toast("至少要選一種語言"); cur.splice(i, 1); } else cur.push(v);
+      return send({ t: "settings", cats: cur.join(",") });
+    }
     if (a === "homeMode") { homeMode = v; return render(); }
     if (a === "forget") { clearSession(); S = null; return render(); }
     if (a === "create" || a === "join") {
       var name = (document.getElementById("name").value || "").trim();
       if (!name) return toast("請先輸入暱稱");
       try { localStorage.setItem("mk_name", name); } catch (x) {}
-      if (a === "create") return createRoom(name, homeMode, document.getElementById("demo").checked);
+      if (a === "create") return createRoom(name, homeMode, false);
       var room = (document.getElementById("room").value || "").trim();
       if (!/^\d{4}$/.test(room)) return toast("房號是四位數字");
       return joinRoom(room, name);
@@ -582,9 +598,6 @@
     }
     if (a === "target") { var cid = sel; sel = null; return send({ t: "play", cardId: cid, target: id }); }
     if (a === "card") return onCard(id);
-  });
-  document.addEventListener("change", function (e) {
-    if (e.target.getAttribute && e.target.getAttribute("data-a") === "setDemo") send({ t: "settings", demo: e.target.checked });
   });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Enter") return;

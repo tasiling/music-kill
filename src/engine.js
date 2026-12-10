@@ -590,7 +590,7 @@ class Room {
     if (transcript !== null) {
       if (singerKind) {
         const ref = this.songs.filter((s) => s.artist === song.artist && norm(s.title) === norm(song.title)).map((s) => s.prompt + s.answer).join("");
-        lyric = Math.round(lyricCoverage(transcript, ref) * 100) / 100;
+        lyric = ref ? Math.round(lyricCoverage(transcript, ref) * 100) / 100 : null;
       } else {
         const ls = lyricSim(transcript, song.answer);
         lyric = ls == null ? null : Math.round(ls * 100) / 100;
@@ -818,9 +818,10 @@ class Room {
         const input = norm(data.title);
         if (!input) fail("請輸入歌名");
         const list = this.artistSongs(pd.artist);
-        let found = list.find((s) => norm(s.title) === input);
+        const names = (s) => [s.title].concat(s.alts || []).map(norm).filter(Boolean);
+        let found = list.find((s) => names(s).includes(input));
         if (!found && input.length >= 2) {
-          const loose = list.filter((s) => norm(s.title).includes(input) || input.includes(norm(s.title)));
+          const loose = list.filter((s) => names(s).some((t) => t.includes(input) || input.includes(t)));
           if (loose.length === 1) found = loose[0];
         }
         if (!found) fail("曲庫裡找不到 " + pd.artist + " 的這首歌，請確認歌名");
@@ -863,7 +864,9 @@ class Room {
     this.qIdx++;
     this.relayPhaseUpdate();
     const withClip = this.songs.filter((s) => s.preview && Number(s.stopAt) > 0 && !this.usedSongIds.has(s.id));
-    const song = withClip.length ? pick(withClip) : this.pickSongs(1)[0];
+    const d = pick(PHASES[this.phase].diffs);
+    const sameDiff = withClip.filter((s) => Number(s.difficulty) === d);
+    const song = sameDiff.length ? pick(sameDiff) : withClip.length ? pick(withClip) : this.pickSongs(1)[0];
     if (!song) return this.endRelay();
     this.usedSongIds.add(song.id);
     const clip = this.clipFor(song);
@@ -981,6 +984,7 @@ class Room {
           answer: isSinger || pd.sing.noPrompt || (pd.kind === "relay" && pd.step !== "vote") ? null : s.answer,
           noPrompt: pd.sing.noPrompt,
           hasMelody: !!s.melody,
+          hasLyrics: !!s.answer,
           hideTitle: pd.kind === "relay",
           clip: pd.sing.clip || null,
         };
@@ -1001,7 +1005,7 @@ class Room {
           grabOpenAt: pd.grabOpenAt || null,
           tried: pd.tried,
           grabber: pd.grabber || null,
-          reveal: rev ? { title: s.title, artist: s.artist, answer: s.answer, gain: pd.gain || null } : null,
+          reveal: rev ? { title: s.title, artist: s.artist, answer: s.answer, art: s.art || "", gain: pd.gain || null } : null,
         };
       }
     }
@@ -1011,6 +1015,7 @@ class Room {
       hostId: this.hostId,
       me: pid,
       useDemo: this.useDemo,
+      lib: { cats: this.settings.cats || ["zh"], count: this.libInfo ? this.libInfo.count : null, mine: this.libInfo ? this.libInfo.mine : null },
       phase: this.phase,
       phaseName: PHASES[this.phase].name,
       answerSec: PHASES[this.phase].answerSec,

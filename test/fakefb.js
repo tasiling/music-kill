@@ -117,8 +117,8 @@ Bun.serve({
     if (u.pathname === "/_stats") return json({ ...stats, streams: streams.size, size: JSON.stringify(root || {}).length });
     if (u.pathname === "/_reset") { root = null; return json(true); }
 
-    // ── 資料庫 ──
-    if (u.pathname.endsWith(".json")) {
+    // ── 資料庫（dist 裡真的有的 .json 檔當成靜態檔）──
+    if (u.pathname.endsWith(".json") && !(await Bun.file(DIST + u.pathname).exists())) {
       const path = norm(decodeURIComponent(u.pathname.slice(0, -5)));
       const auth = u.searchParams.get("auth");
       if (!allowed(req.method, path, auth)) return json({ error: "Permission denied" }, 401);

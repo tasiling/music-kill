@@ -84,7 +84,12 @@ with sync_playwright() as pw:
     b.fill("#name", "弟弟"); b.fill("#room", code); b.click("[data-a=join]"); b.wait_for_selector(".lobby-code", timeout=8000)
     a.wait_for_timeout(800)
     check(a.locator(".list-pl").count() == 2, "音樂殺：兩人進到等待室（房號 " + code + "）")
-    check("共 7 首" in a.inner_text("#app"), "音樂殺：等待室顯示曲庫數量")
+    a.wait_for_timeout(1500)
+    check("含你自己加的 7 首" in a.inner_text("#app"), "音樂殺：等待室顯示內建歌單與自己加的歌")
+    before = a.inner_text("#app")
+    a.click("[data-a=setCat][data-v=en]"); a.wait_for_timeout(1500)
+    check("華語、西洋" in b.inner_text("#app") and b.inner_text("#app") != before, "音樂殺：加選西洋後歌數更新")
+    a.click("[data-a=setCat][data-v=en]"); a.wait_for_timeout(800)
     a.click("[data-a=start]"); a.wait_for_selector(".hand", timeout=8000)
     check(a.locator(".hand .hc").count() >= 2, "音樂殺：開局有手牌")
     played = False
