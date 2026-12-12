@@ -373,4 +373,49 @@ function relaySetup(n = 3) {
   ok(r2.pending.step === "sing" && r2.timerKind === "sing", "音樂殺存檔還原");
 }
 
+// 猜歌
+{
+  timers = [];
+  let T = 1000000;
+  const songs = demoSongs().map((s, i) => ({ ...s, preview: "https://example.com/" + i + ".m4a", stopAt: 15 }));
+  const r = new Room("7777", { ...opts(false), mode: "guess", now: () => T });
+  const a = r.addPlayer("甲"), b = r.addPlayer("乙");
+  r.settings.questions = 3;
+  r.start(a.id, songs);
+  const pd = r.pending;
+  ok(r.status === "playing" && pd.kind === "guess" && pd.options.length === 4, "猜歌開局，暖身期四選一");
+  ok(pd.options.some((o) => o.id === pd.song.id), "選項裡有正確答案");
+  ok(new Set(pd.options.map((o) => o.title)).size === 4, "選項歌名不重複");
+  ok(!JSON.stringify(r.view(b.id).pending).includes('"correctId"'), "作答時看不到答案");
+  expectErr(() => r.act(a.id, "answer", { optId: pd.song.id }), "片段還沒開始播就作答");
+  T += 2500 + 3000;
+  r.act(a.id, "answer", { optId: pd.song.id });
+  expectErr(() => r.act(a.id, "answer", { optId: pd.song.id }), "同一題選第二次");
+  ok(r.view(b.id).pending.guess.answered.length === 1 && r.view(b.id).pending.guess.mine === null, "其他人只看到有人答了");
+  const wrong = pd.options.find((o) => o.id !== pd.song.id);
+  r.act(b.id, "answer", { optId: wrong.id });
+  ok(r.pending.step === "reveal", "全部人答完就公布答案");
+  ok(r.scores[a.id] > 500 && r.scores[a.id] < 1000 && r.scores[b.id] === 0, "答對依速度得分，答錯不扣分");
+  ok(r.view(b.id).pending.guess.reveal.correctId === pd.song.id, "公布時看得到正確答案");
+  fire(); // 下一題
+  ok(r.qIdx === 2 && r.pending.kind === "guess", "進入第二題");
+  fire(); // 時間到，沒人作答
+  ok(r.pending.step === "reveal" && r.streak[a.id] === 0, "時間到沒作答，連對中斷");
+  fire(); fire(); fire(); fire();
+  ok(r.status === "ended" && r.winnerId === a.id, "題目出完後排名");
+}
+// 猜歌決戰期：六選一、多是同歌手
+{
+  timers = [];
+  const songs = demoSongs().map((s, i) => ({ ...s, preview: "https://example.com/" + i + ".m4a", stopAt: 15 }));
+  const r = new Room("7778", { ...opts(false), mode: "guess" });
+  const a = r.addPlayer("甲");
+  r.settings.questions = 10;
+  r.start(a.id, songs);
+  for (let i = 0; i < 14 && r.phase !== "final"; i++) fire();
+  while (r.pending && r.pending.step !== "answer") fire();
+  const pd = r.pending;
+  const same = pd.options.filter((o) => o.artist === pd.song.artist).length;
+  ok(r.phase === "final" && pd.options.length === 6 && same >= 5, "決戰期六選一，大多是同歌手（" + same + " 首）");
+}
 console.log("全部通過：" + passed + " 項檢查");

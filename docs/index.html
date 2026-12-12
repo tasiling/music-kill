@@ -122,6 +122,9 @@
   .seg { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 10px; }
   .seg button { padding: 8px 14px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); }
   .cover { display: block; width: 120px; height: 120px; border-radius: 12px; margin: 4px auto 10px; object-fit: cover; }
+  .opt.picked { border-color: var(--accent); background: rgba(255,93,143,.15); }
+  .opt.right { border-color: var(--good); background: rgba(61,220,151,.15); }
+  .opt.wrong { border-color: var(--bad); background: rgba(255,107,107,.12); }
   .seg button.on { background: var(--accent); border-color: var(--accent); color: #1a0f16; font-weight: 700; }
   .reveal-title { font-size: 24px; font-weight: 900; margin: 6px 0; }
   .gain { color: var(--good); font-weight: 700; }
@@ -428,6 +431,12 @@ const CLIP_LEAD_MS = 1500; // 大家一起開始播放前的緩衝
 const RELAY_GRAB_SEC = 10;
 const RELAY_REGRAB_SEC = 8;
 const RELAY_REVEAL_SEC = 5;
+// 猜歌：每個階段的選項數、片段長度、作答時間（從片段開始播算起）
+const GUESS = {
+  warm: { opts: 4, clip: 10, answer: 16, sub: "四選一，聽 10 秒，越快答對分數越高" },
+  heat: { opts: 4, clip: 7, answer: 12, sub: "片段縮短成 7 秒，錯的選項會出現同歌手的歌" },
+  final: { opts: 6, clip: 5, answer: 10, sub: "六選一、只聽 5 秒，大多是同一位歌手的歌" },
+};
 const PHASES = {
   warm: { name: "暖身期", rank: 0, answerSec: 20, diffs: [1, 1, 1, 2] },
   heat: { name: "升溫期", rank: 1, answerSec: 15, diffs: [1, 2, 2, 3] },
@@ -625,7 +634,7 @@ class Room {
     this.cancel = opts.cancel || ((h) => clearTimeout(h));
     this.onChange = opts.onChange || (() => {});
     this.now = opts.now || (() => Date.now());
-    this.mode = opts.mode === "relay" ? "relay" : "kill";
+    this.mode = opts.mode === "relay" || opts.mode === "guess" ? opts.mode : "kill";
     this.settings = { questions: 10 };
     this.timerKind = null;
     this.onLearn = opts.onLearn || null;
@@ -698,12 +707,12 @@ class Room {
   start(byId, librarySongs) {
     if (this.status !== "lobby") fail("遊戲已經開始");
     if (byId !== this.hostId) fail("只有房主可以開始遊戲");
-    if (this.players.length < (this.mode === "relay" ? 1 : 2)) fail("至少需要兩位玩家");
+    if (this.players.length < (this.mode === "kill" ? 2 : 1)) fail("至少需要兩位玩家");
     const songs = this.useDemo ? demoSongs() : (librarySongs || []).map((s) => ({ ...s, id: String(s.id) }));
     if (songs.length < 5) fail("曲庫至少需要五首歌（目前 " + songs.length + " 首）。可以先勾選示範曲庫試玩");
     this.resetGame();
     this.songs = songs;
-    if (this.mode === "relay") return this.startRelay();
+    if (this.mode !== "kill") return this.startRelay();
     const deck = [];
     let n = 1;
     for (const [type, count] of Object.entries(CARD_COUNTS)) for (let i = 0; i < count; i++) deck.push({ id: "c" + n++, type });
@@ -923,7 +932,8 @@ class Room {
     else if (kind === "dying") { if (pd && pd.kind === "dying") this.act(pd.order[pd.idx], "pass"); }
     else if (kind === "listen") { if (pd && pd.kind === "relay" && pd.step === "listen") this.openGrab(RELAY_GRAB_SEC); }
     else if (kind === "rgrab") { if (pd && pd.kind === "relay" && pd.step === "grab") { this.addLog("沒有人搶唱"); this.reveal(); } }
-    else if (kind === "reveal") { if (pd && pd.kind === "relay" && pd.step === "reveal") this.nextQuestion(); }
+    else if (kind === "reveal") { if (pd && (pd.kind === "relay" || pd.kind === "guess") && pd.step === "reveal") this.nextQuestion(); }
+    else if (kind === "gtime") { if (pd && pd.kind === "guess" && pd.step === "answer") this.guessReveal(); }
   }
   rearm() {
     if (this.timerKind && this.timerEndsAt) {
@@ -1168,6 +1178,10 @@ class Room {
       fail("無效的動作");
     }
 
+    if (pd.kind === "guess") {
+      if (a === "answer") return this.guessAnswer(pid, data.optId);
+      fail("無效的動作");
+    }
     if (pd.kind === "relay") {
       if (a === "grab") return this.relayGrab(pid);
       fail("無效的動作");
@@ -1257,8 +1271,9 @@ class Room {
     this.qIdx = 0;
     this.status = "playing";
     this.log = [];
-    this.addLog("接歌開始！共 " + this.qTotal + " 題");
-    this.banner = { seq: (this.banner ? this.banner.seq : 0) + 1, text: "暖身期", sub: "旋律或歌詞任一項過關就算唱對" };
+    const guess = this.mode === "guess";
+    this.addLog((guess ? "猜歌" : "接歌") + "開始！共 " + this.qTotal + " 題");
+    this.banner = { seq: (this.banner ? this.banner.seq : 0) + 1, text: "暖身期", sub: guess ? GUESS.warm.sub : "旋律或歌詞任一項過關就算唱對" };
     this.nextQuestion();
   }
   relayPhaseUpdate() {
@@ -1266,7 +1281,7 @@ class Room {
     const target = r > 0.6 ? "final" : r > 0.3 ? "heat" : "warm";
     if (PHASES[target].rank > PHASES[this.phase].rank) {
       this.phase = target;
-      const sub = target === "final" ? "旋律和歌詞兩項都要過關" : "比對門檻提高，作答時間縮短";
+      const sub = this.mode === "guess" ? GUESS[target].sub : target === "final" ? "旋律和歌詞兩項都要過關" : "比對門檻提高，作答時間縮短";
       this.banner = { seq: (this.banner ? this.banner.seq : 0) + 1, text: PHASES[target].name, sub };
       this.addLog("進入" + PHASES[target].name + "！");
     }
@@ -1282,6 +1297,7 @@ class Room {
     const song = sameDiff.length ? pick(sameDiff) : withClip.length ? pick(withClip) : this.pickSongs(1)[0];
     if (!song) return this.endRelay();
     this.usedSongIds.add(song.id);
+    if (this.mode === "guess") return this.startGuess(song);
     const clip = this.clipFor(song);
     if (clip) clip.at = this.now() + 3000;
     this.pending = { kind: "relay", step: "listen", song, clip, tried: [] };
@@ -1342,7 +1358,69 @@ class Room {
     this.status = "ended";
     const rank = this.players.slice().sort((x, y) => (this.scores[y.id] || 0) - (this.scores[x.id] || 0));
     this.winnerId = rank[0] ? rank[0].id : null;
-    this.addLog("接歌結束！" + rank.map((p) => p.name + " " + (this.scores[p.id] || 0) + " 分").join("、"));
+    this.addLog((this.mode === "guess" ? "猜歌" : "接歌") + "結束！" + rank.map((p) => p.name + " " + (this.scores[p.id] || 0) + " 分").join("、"));
+  }
+
+  // ── 猜歌模式 ──
+  guessOptions(song, n) {
+    const others = this.songs.filter((s) => s.id !== song.id && norm(s.title) !== norm(song.title));
+    const sameArtist = shuffle(others.filter((s) => s.artist === song.artist));
+    const sameCat = shuffle(others.filter((s) => s.artist !== song.artist && (!song.cat || s.cat === song.cat)));
+    const rest = shuffle(others.filter((s) => s.artist !== song.artist && song.cat && s.cat !== song.cat));
+    const wantSame = this.phase === "final" ? n - 1 : this.phase === "heat" ? 1 : 0;
+    const picked = sameArtist.slice(0, wantSame);
+    const seen = new Set(picked.map((s) => norm(s.title)));
+    for (const s of sameCat.concat(rest, sameArtist.slice(wantSame))) {
+      if (picked.length >= n - 1) break;
+      if (seen.has(norm(s.title))) continue;
+      seen.add(norm(s.title));
+      picked.push(s);
+    }
+    return shuffle(picked.concat([song])).map((s) => ({ id: s.id, title: s.title, artist: s.artist }));
+  }
+  startGuess(song) {
+    const G = GUESS[this.phase];
+    let clip = null;
+    if (song.preview && Number(song.stopAt) > 0) {
+      const to = Number(song.stopAt);
+      clip = { at: this.now() + 2500, from: Math.max(0, to - G.clip), to, url: song.preview };
+    }
+    const at = clip ? clip.at : this.now() + 2500;
+    this.pending = { kind: "guess", step: "answer", song, clip, options: this.guessOptions(song, G.opts), openAt: at, window: G.answer * 1000, answers: {} };
+    this.addLog("第 " + this.qIdx + " 題");
+    this.setTimer(at - this.now() + G.answer * 1000, "gtime");
+  }
+  guessAnswer(pid, optId) {
+    const pd = this.pending;
+    if (pd.step !== "answer") fail("這題已經結束了");
+    if (!this.player(pid)) fail("找不到玩家");
+    if (this.now() < pd.openAt) fail("片段開始播之後才能作答");
+    if (pd.answers[pid]) fail("每題只能選一次");
+    if (!pd.options.some((o) => o.id === optId)) fail("沒有這個選項");
+    pd.answers[pid] = { opt: optId, t: this.now() - pd.openAt };
+    const waiting = this.players.filter((p) => p.connected !== false && !pd.answers[p.id]);
+    if (!waiting.length) this.guessReveal();
+  }
+  guessReveal() {
+    const pd = this.pending;
+    const results = [];
+    let best = null;
+    for (const p of this.players) {
+      const a = pd.answers[p.id];
+      const ok = !!a && a.opt === pd.song.id;
+      let pts = 0;
+      if (ok) {
+        pts = Math.round(500 + 500 * Math.max(0, 1 - a.t / pd.window)) + Math.min(300, 100 * (this.streak[p.id] || 0));
+        if (this.qIdx === this.qTotal) pts *= 2;
+        this.scores[p.id] = (this.scores[p.id] || 0) + pts;
+        this.streak[p.id] = (this.streak[p.id] || 0) + 1;
+        if (!best || a.t < best.t) best = { name: p.name, t: a.t };
+      } else this.streak[p.id] = 0;
+      results.push({ pid: p.id, opt: a ? a.opt : null, ok, pts, sec: a ? Math.round(a.t / 100) / 10 : null });
+    }
+    pd.results = results;
+    this.addLog("答案是〈" + pd.song.title + "〉" + (best ? "，" + best.name + " 最快答對（" + (best.t / 1000).toFixed(1) + " 秒）" : "，沒有人答對"));
+    this.reveal();
   }
 
   // ── 房主交接：存成 JSON、從 JSON 還原 ──
@@ -1410,6 +1488,17 @@ class Room {
         pending.myVote = pid in pd.votes ? pd.votes[pid] : null;
       }
       if (pd.kind === "dying") Object.assign(pending, { victim: pd.victim, askId: pd.order[pd.idx] });
+      if (pd.kind === "guess") {
+        const s = pd.song, rev = pd.step === "reveal";
+        pending.guess = {
+          clip: pd.clip,
+          options: pd.options,
+          openAt: pd.openAt,
+          answered: Object.keys(pd.answers),
+          mine: pd.answers[pid] ? pd.answers[pid].opt : null,
+          reveal: rev ? { correctId: s.id, title: s.title, artist: s.artist, art: s.art || "", results: pd.results || [] } : null,
+        };
+      }
       if (pd.kind === "relay") {
         const s = pd.song, rev = pd.step === "reveal";
         pending.relay = {
@@ -1438,7 +1527,7 @@ class Room {
       qTotalSetting: Number(this.settings.questions) || 10,
       qIdx: this.qIdx,
       qTotal: this.qTotal,
-      scores: this.mode === "relay" ? this.players.map((p) => ({ id: p.id, score: this.scores[p.id] || 0, streak: this.streak[p.id] || 0 })) : null,
+      scores: this.mode !== "kill" ? this.players.map((p) => ({ id: p.id, score: this.scores[p.id] || 0, streak: this.streak[p.id] || 0 })) : null,
       stage: this.stage,
       deckCount: this.deck.length,
       players: this.players.map((p) => ({ id: p.id, name: p.name, seat: p.seat, hp: p.hp, maxHp: MAX_HP, handCount: p.hand.length, alive: p.alive, connected: p.connected })),
@@ -1644,7 +1733,7 @@ MKHost.prototype.handle = function (a) {
       case "settings":
         if (room.hostId !== pid) fail("只有房主可以改設定");
         if (room.status !== "lobby") fail("遊戲已經開始");
-        if (a.mode === "kill" || a.mode === "relay") room.mode = a.mode;
+        if (a.mode === "kill" || a.mode === "relay" || a.mode === "guess") room.mode = a.mode;
         if (typeof a.demo === "boolean") { room.useDemo = a.demo; self.updateLibInfo(); }
         if (typeof a.cats === "string") {
           var cats = a.cats.split(",").filter(function (c) { return MK_CATS.indexOf(c) >= 0; });
@@ -1699,7 +1788,15 @@ MKHost.prototype.flush = function () {
   };
   var TARGETED = { music: 1, duel: 1, grab: 1, singer: 1 };
   var DIFF = { 1: "簡單", 2: "中等", 3: "困難" };
-  var MODE_NAME = { kill: "音樂殺", relay: "接歌" };
+  var MODE_NAME = { kill: "音樂殺", relay: "接歌", guess: "猜歌" };
+  var MODE_DESC = {
+    kill: "卡牌對戰：出音樂卡指定對手唱歌，唱錯扣血。",
+    relay: "大家一起聽一段原曲，片段停下後搶唱下一句，唱對得分。",
+    guess: "聽一小段原曲，從選項裡猜出是哪首歌，越快答對分數越高。"
+  };
+  function modeSeg(action, cur) {
+    return '<div class="seg">' + ["kill", "relay", "guess"].map(function (m) { return '<button data-a="' + action + '" data-v="' + m + '" class="' + (cur === m ? "on" : "") + '">' + MODE_NAME[m] + "</button>"; }).join("") + "</div>";
+  }
   var CATS = [["zh", "華語"], ["tw", "台語"], ["yue", "粵語"], ["en", "西洋"], ["kr", "韓語"], ["jp", "日語"], ["ot", "其他"]];
   var SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
@@ -1746,6 +1843,7 @@ MKHost.prototype.flush = function () {
     var pd = S && S.pending;
     if (!pd) return null;
     if (pd.relay && pd.step === "listen") return pd.relay.clip;
+    if (pd.guess && pd.step === "answer") return pd.guess.clip;
     if (pd.sing && pd.step === "sing") return pd.sing.clip;
     return null;
   }
@@ -1979,8 +2077,8 @@ MKHost.prototype.flush = function () {
     if (session && !S) h += '<div class="card">正在連回房間 ' + esc(session.room) + '…<p><button class="btn small ghost" data-a="forget">不連了，回首頁</button></p></div>';
     h += '<div class="card"><h2>你的暱稱</h2><input id="name" class="field" maxlength="12" placeholder="例如：全零" value="' + esc(lastName()) + '"></div>';
     h += '<div class="card"><h2>加入房間</h2><input id="room" class="field" inputmode="numeric" maxlength="4" placeholder="輸入四位數房號"><button class="btn primary full" data-a="join" ' + (busy ? "disabled" : "") + '>加入房間</button></div>';
-    h += '<div class="card"><h2>建立新房間</h2><div class="seg"><button data-a="homeMode" data-v="kill" class="' + (homeMode === "kill" ? "on" : "") + '">音樂殺</button><button data-a="homeMode" data-v="relay" class="' + (homeMode === "relay" ? "on" : "") + '">接歌</button></div>';
-    h += '<div class="muted small-t">' + (homeMode === "kill" ? "卡牌對戰：出音樂卡指定對手唱歌，唱錯扣血。" : "大家一起聽一段原曲，片段停下後搶唱下一句，唱對得分。") + "</div>";
+    h += '<div class="card"><h2>建立新房間</h2>' + modeSeg("homeMode", homeMode);
+    h += '<div class="muted small-t">' + MODE_DESC[homeMode] + "</div>";
     h += '<button class="btn full" data-a="create" ' + (busy ? "disabled" : "") + ">建立房間</button></div>";
     h += '<p class="muted small-t">曲庫在 <a href="admin.html">曲庫管理</a> 頁面新增。</p>';
     return h;
@@ -1999,8 +2097,8 @@ MKHost.prototype.flush = function () {
     h += "</div>";
     h += '<div class="card"><h2>遊戲設定</h2>';
     if (isHost) {
-      h += '<div class="seg"><button data-a="setMode" data-v="kill" class="' + (S.mode === "kill" ? "on" : "") + '">音樂殺</button><button data-a="setMode" data-v="relay" class="' + (S.mode === "relay" ? "on" : "") + '">接歌</button></div>';
-      if (S.mode === "relay") {
+      h += modeSeg("setMode", S.mode) + '<div class="muted small-t">' + MODE_DESC[S.mode] + "</div>";
+      if (S.mode !== "kill") {
         h += '<div class="muted small-t">題數</div><div class="seg">' + [5, 10, 15, 20].map(function (n) { return '<button data-a="setQ" data-v="' + n + '" class="' + (S.qTotalSetting === n ? "on" : "") + '">' + n + " 題</button>"; }).join("") + "</div>";
       }
       h += '<div class="muted small-t">曲庫</div><div class="seg"><button data-a="setDemo" data-v="0" class="' + (S.useDemo ? "" : "on") + '">內建歌單</button><button data-a="setDemo" data-v="1" class="' + (S.useDemo ? "on" : "") + '">示範曲庫</button></div>';
@@ -2008,14 +2106,14 @@ MKHost.prototype.flush = function () {
         var cs = (S.lib && S.lib.cats) || ["zh"];
         h += '<div class="muted small-t">語言（可複選）</div><div class="seg wrap">' + CATS.map(function (c) { return '<button data-a="setCat" data-v="' + c[0] + '" class="' + (cs.indexOf(c[0]) >= 0 ? "on" : "") + '">' + c[1] + "</button>"; }).join("") + "</div>";
       }
-    } else h += '<div class="muted small-t">玩法：' + MODE_NAME[S.mode] + (S.mode === "relay" ? "，" + S.qTotalSetting + " 題" : "") + "</div>";
+    } else h += '<div class="muted small-t">玩法：' + MODE_NAME[S.mode] + (S.mode !== "kill" ? "，" + S.qTotalSetting + " 題" : "") + "</div><div class=\"muted small-t\">" + MODE_DESC[S.mode] + "</div>";
     var catNames = ((S.lib && S.lib.cats) || ["zh"]).map(function (c) { return (CATS.filter(function (x) { return x[0] === c; })[0] || [c, c])[1]; }).join("、");
     h += '<div class="muted small-t">' + (S.useDemo ? "這局使用示範曲庫（歌名與歌詞都是示範文字，沒有原曲片段）。" : "這局使用內建歌單（" + esc(catNames) + "）" + (S.lib && S.lib.count != null ? "，共 " + S.lib.count + " 首" + (S.lib.mine ? "，含你自己加的 " + S.lib.mine + " 首" : "") : "，讀取中…") + "。每題會先播一段原曲。") + "</div></div>";
     h += '<div class="card"><h2>麥克風測試</h2><div class="muted small-t">按下後唱六秒，確認系統聽得到旋律和歌詞。</div>';
     if (micTest && micTest.running) h += '<div class="meter"><i id="testLevel"></i></div><div class="heard" id="testText"></div><div class="muted small-t"><span class="rec-dot"></span>錄音中…</div>';
     else h += '<p><button class="btn small" data-a="micTest">開始測試</button></p>' + (micTest && micTest.result ? '<div class="heard">' + esc(micTest.result) + "</div>" : "");
     h += "</div>";
-    var minP = S.mode === "relay" ? 1 : 2;
+    var minP = S.mode === "kill" ? 2 : 1;
     if (isHost) h += '<button class="btn primary full" data-a="start" ' + (S.players.length < minP ? "disabled" : "") + ">" + (S.players.length < minP ? "至少需要兩位玩家" : "開始遊戲") + "</button>";
     else h += '<div class="card muted" style="text-align:center">等待房主開始遊戲…</div>';
     h += '<p><button class="btn ghost small" data-a="leave">離開房間</button></p>';
@@ -2023,7 +2121,7 @@ MKHost.prototype.flush = function () {
   }
 
   function gameView() {
-    var relay = S.mode === "relay";
+    var relay = S.mode !== "kill";
     var h = '<div class="topbar"><span class="pill">房號 ' + esc(S.code) + "</span>" + (relay ? '<span class="pill">第 ' + S.qIdx + " / " + S.qTotal + " 題</span>" : '<span class="pill">第 ' + S.round + " 輪</span>") + '<span class="pill ' + S.phase + '">' + esc(S.phaseName) + "</span>" + (relay ? "" : '<span class="pill">牌堆 ' + S.deckCount + "</span>") + "</div>";
     var targetMode = !relay && !!sel && S.turnId === S.me && !S.pending;
     h += '<div class="players">';
@@ -2039,12 +2137,14 @@ MKHost.prototype.flush = function () {
       h += "</" + (pickable ? "button" : "div") + ">";
     });
     h += "</div>";
-    h += '<div class="stage">' + (relay ? relayView() : stageView(targetMode)) + "</div>";
+    h += '<div class="stage">' + (S.mode === "guess" ? guessView() : relay ? relayView() : stageView(targetMode)) + "</div>";
     if (!relay) h += handView();
     h += '<details class="card"><summary>對局紀錄</summary><div class="log">' + S.log.slice().reverse().map(function (l) { return "<div>" + esc(l.text) + "</div>"; }).join("") + "</div></details>";
     h += '<p><button class="btn ghost small" data-a="leave">離開房間</button></p>';
     if (S.status === "ended") {
-      h += '<div class="overlay"><div class="big warm">' + N(S.winnerId) + '</div><div class="small">獲勝！</div>';
+      var tops = relay ? S.players.filter(function (p) { return scoreOf(p.id) === Math.max.apply(null, S.players.map(function (q) { return scoreOf(q.id); })); }) : [];
+      var tie = relay && tops.length > 1;
+      h += '<div class="overlay"><div class="big warm">' + (tie ? tops.map(function (p) { return esc(p.name); }).join("、") : N(S.winnerId)) + '</div><div class="small">' + (tie ? "平手！" : "獲勝！") + "</div>";
       if (relay) {
         var rank = S.players.slice().sort(function (a, b) { return scoreOf(b.id) - scoreOf(a.id); });
         h += '<div class="ranklist">' + rank.map(function (p, i) { return "<div><span>" + (i + 1) + ". " + esc(p.name) + "</span><b>" + scoreOf(p.id) + " 分</b></div>"; }).join("") + "</div>";
@@ -2103,6 +2203,35 @@ MKHost.prototype.flush = function () {
       if (voter && pd.myVote === null) h += '<div class="vote-row"><button class="btn good" data-a="vote" data-v="1">唱對了</button><button class="btn bad" data-a="vote" data-v="0">唱錯了</button></div>';
       else h += '<div class="desc">' + (voter ? "你投了「" + (pd.myVote ? "唱對了" : "唱錯了") + "」，" : "") + "等待投票（" + (pd.voted || []).length + " / " + (pd.voters || []).length + "）</div>";
     }
+    return h;
+  }
+
+  function guessView() {
+    var pd = S.pending, me = S.me, h = "";
+    if (S.status === "ended") return '<div class="head">猜歌結束</div>';
+    if (!pd || !pd.guess) return '<div class="head">準備下一題…</div>';
+    var g = pd.guess, rv = g.reveal;
+    h += '<div class="head">第 ' + S.qIdx + " 題" + (S.qIdx === S.qTotal ? "（最後一題，分數加倍）" : "") + "</div>";
+    if (rv) {
+      if (rv.art) h += '<img class="cover" src="' + esc(rv.art) + '" alt="" onerror="this.remove()">';
+      h += '<div class="reveal-title">〈' + esc(rv.title) + "〉</div><div class=\"desc\">" + esc(rv.artist) + "</div>";
+      h += '<div class="ranklist">' + rv.results.slice().sort(function (x, y) { return y.pts - x.pts; }).map(function (r) {
+        return "<div><span>" + N(r.pid) + "</span><b>" + (r.ok ? "+" + r.pts + "（" + r.sec + " 秒）" : r.opt ? "答錯" : "沒作答") + "</b></div>";
+      }).join("") + "</div>";
+      h += '<div class="opts">' + g.options.map(function (o) {
+        var cls = o.id === rv.correctId ? " right" : o.id === g.mine ? " wrong" : "";
+        return '<div class="opt' + cls + '"><span><div class="ti">' + esc(o.title) + '</div><div class="ar">' + esc(o.artist) + "</div></span>" + (o.id === g.mine ? "<span>你選的</span>" : "") + "</div>";
+      }).join("") + "</div>";
+      return h + timerBar();
+    }
+    var open = fb.now() >= g.openAt;
+    h += '<div class="desc">' + (g.clip ? (open ? "🔊 這是哪首歌？" : "🎧 準備聽…") : "這題沒有原曲片段") + "　已作答 " + g.answered.length + " / " + S.players.filter(function (p) { return p.connected; }).length + "</div>" + timerBar();
+    h += '<div class="opts">' + g.options.map(function (o) {
+      var mine = g.mine === o.id, can = open && !g.mine;
+      return '<button class="opt' + (mine ? " picked" : "") + '" ' + (can ? 'data-a="guess" data-id="' + esc(o.id) + '"' : "disabled") + '><span><div class="ti">' + esc(o.title) + '</div><div class="ar">' + esc(o.artist) + "</div></span></button>";
+    }).join("") + "</div>";
+    if (g.mine) h += '<div class="desc">已作答，等其他人…</div>';
+    if (!open) setTimeout(function () { if (S && S.pending && S.pending.guess && !S.pending.guess.reveal) render(); }, Math.max(50, g.openAt - fb.now() + 30));
     return h;
   }
 
@@ -2276,6 +2405,7 @@ MKHost.prototype.flush = function () {
     if (a === "discard") return send({ t: "discard", ids: Object.keys(discardSel) });
     if (a === "act") return send({ t: "act", a: v });
     if (a === "vote") return send({ t: "act", a: "vote", ok: v === "1" });
+    if (a === "guess") { document.querySelectorAll('[data-a="guess"]').forEach(function (x) { x.disabled = true; }); b.classList.add("picked"); return send({ t: "act", a: "answer", optId: id }); }
     if (a === "relayGrab") { b.disabled = true; return send({ t: "act", a: "grab" }); }
     if (a === "choose" || a === "pick" || a === "grab") return send({ t: "act", a: a, songId: id });
     if (a === "sname") {

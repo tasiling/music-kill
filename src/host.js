@@ -183,7 +183,7 @@ MKHost.prototype.handle = function (a) {
       case "settings":
         if (room.hostId !== pid) fail("只有房主可以改設定");
         if (room.status !== "lobby") fail("遊戲已經開始");
-        if (a.mode === "kill" || a.mode === "relay") room.mode = a.mode;
+        if (a.mode === "kill" || a.mode === "relay" || a.mode === "guess") room.mode = a.mode;
         if (typeof a.demo === "boolean") { room.useDemo = a.demo; self.updateLibInfo(); }
         if (typeof a.cats === "string") {
           var cats = a.cats.split(",").filter(function (c) { return MK_CATS.indexOf(c) >= 0; });

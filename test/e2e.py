@@ -125,6 +125,35 @@ with sync_playwright() as pw:
     check(a.locator(".pl").count() == 2, "音樂殺：對局繼續進行")
     a.close(); b.close()
 
+    # ───── 猜歌 ─────
+    a, b = page(), page()
+    for p in (a, b): p.goto(BASE)
+    a.fill("#name", "全零"); a.click("[data-a=homeMode][data-v=guess]"); a.click("[data-a=create]")
+    a.wait_for_selector(".lobby-code", timeout=8000)
+    code = a.inner_text(".lobby-code").strip()
+    b.fill("#name", "弟弟"); b.fill("#room", code); b.click("[data-a=join]"); b.wait_for_selector(".lobby-code", timeout=8000)
+    a.click("[data-a=setQ][data-v='5']"); a.wait_for_timeout(600)
+    check("猜歌" in b.inner_text("#app") and "5 題" in b.inner_text("#app"), "猜歌：等待室顯示玩法與題數")
+    a.click("[data-a=start]")
+    a.wait_for_selector(".opt", timeout=8000)
+    check(a.locator(".opt").count() == 4 and a.locator("button.opt[disabled]").count() == 4, "猜歌：四個選項，片段開始前不能選")
+    a.wait_for_selector("button.opt[data-a=guess]", timeout=6000)
+    a.screenshot(path=SHOTS + "v3_guess_q.png", full_page=True)
+    a.locator("button.opt[data-a=guess]").first.click()
+    b.wait_for_selector("button.opt[data-a=guess]", timeout=6000); b.locator("button.opt[data-a=guess]").nth(1).click()
+    a.wait_for_selector(".reveal-title", timeout=6000)
+    check(a.locator(".opt.right").count() == 1, "猜歌：兩人都答完立刻公布，標出正確答案")
+    a.screenshot(path=SHOTS + "v3_guess_reveal.png", full_page=True)
+    t0 = time.time()
+    while time.time() - t0 < 150 and not a.locator(".overlay .ranklist").count():
+        for p in (a, b):
+            if p.locator("button.opt[data-a=guess]").count():
+                p.locator("button.opt[data-a=guess]").first.click()
+        a.wait_for_timeout(1000)
+    check(a.locator(".overlay .ranklist").count() == 1, "猜歌：五題結束顯示排名")
+    a.screenshot(path=SHOTS + "v3_guess_end.png", full_page=True)
+    a.close(); b.close()
+
     # ───── 接歌 ─────
     a, b, c = page(), page(), page()
     for p in (a, b, c): p.goto(BASE)
