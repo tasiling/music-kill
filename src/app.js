@@ -21,6 +21,7 @@
   function modeSeg(action, cur) {
     return '<div class="seg">' + ["kill", "relay", "guess"].map(function (m) { return '<button data-a="' + action + '" data-v="' + m + '" class="' + (cur === m ? "on" : "") + '">' + MODE_NAME[m] + "</button>"; }).join("") + "</div>";
   }
+  var THEMES = [["hot", "熱門金曲"], ["ktv", "KTV 熱門點歌"], ["new", "新歌排行"], ["drama", "偶像劇・台劇"], ["cdrama", "陸劇・古裝・港劇"], ["movie", "電影主題曲"], ["kdrama", "韓劇 OST"], ["jdrama", "日劇"], ["anime", "動漫"], ["disney", "迪士尼・動畫電影"], ["kids", "兒歌"], ["folk", "校園民歌"]];
   var CATS = [["zh", "華語"], ["tw", "台語"], ["yue", "粵語"], ["en", "西洋"], ["kr", "韓語"], ["jp", "日語"], ["ot", "其他"]];
   var SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
@@ -327,12 +328,17 @@
       }
       h += '<div class="muted small-t">曲庫</div><div class="seg"><button data-a="setDemo" data-v="0" class="' + (S.useDemo ? "" : "on") + '">內建歌單</button><button data-a="setDemo" data-v="1" class="' + (S.useDemo ? "on" : "") + '">示範曲庫</button></div>';
       if (!S.useDemo) {
-        var cs = (S.lib && S.lib.cats) || ["zh"];
-        h += '<div class="muted small-t">語言（可複選）</div><div class="seg wrap">' + CATS.map(function (c) { return '<button data-a="setCat" data-v="' + c[0] + '" class="' + (cs.indexOf(c[0]) >= 0 ? "on" : "") + '">' + c[1] + "</button>"; }).join("") + "</div>";
+        var ths = (S.lib && S.lib.themes) || ["hot"];
+        h += '<div class="muted small-t">主題（可複選）</div><div class="seg wrap">' + THEMES.map(function (c) { return '<button data-a="setTheme" data-v="' + c[0] + '" class="' + (ths.indexOf(c[0]) >= 0 ? "on" : "") + '">' + c[1] + "</button>"; }).join("") + "</div>";
+        if (ths.indexOf("hot") >= 0) {
+          var cs = (S.lib && S.lib.cats) || ["zh"];
+          h += '<div class="muted small-t">熱門金曲的語言（可複選）</div><div class="seg wrap">' + CATS.map(function (c) { return '<button data-a="setCat" data-v="' + c[0] + '" class="' + (cs.indexOf(c[0]) >= 0 ? "on" : "") + '">' + c[1] + "</button>"; }).join("") + "</div>";
+        }
       }
     } else h += '<div class="muted small-t">玩法：' + MODE_NAME[S.mode] + (S.mode !== "kill" ? "，" + S.qTotalSetting + " 題" : "") + "</div><div class=\"muted small-t\">" + MODE_DESC[S.mode] + "</div>";
-    var catNames = ((S.lib && S.lib.cats) || ["zh"]).map(function (c) { return (CATS.filter(function (x) { return x[0] === c; })[0] || [c, c])[1]; }).join("、");
-    h += '<div class="muted small-t">' + (S.useDemo ? "這局使用示範曲庫（歌名與歌詞都是示範文字，沒有原曲片段）。" : "這局使用內建歌單（" + esc(catNames) + "）" + (S.lib && S.lib.count != null ? "，共 " + S.lib.count + " 首" + (S.lib.mine ? "，含你自己加的 " + S.lib.mine + " 首" : "") : "，讀取中…") + "。每題會先播一段原曲。") + "</div></div>";
+    function nameOf(list, k) { return (list.filter(function (x) { return x[0] === k; })[0] || [k, k])[1]; }
+    var lib = S.lib || {}, thNames = (lib.themes || ["hot"]).map(function (t) { return t === "hot" ? "熱門金曲（" + (lib.cats || ["zh"]).map(function (c) { return nameOf(CATS, c); }).join("、") + "）" : nameOf(THEMES, t); }).join("、");
+    h += '<div class="muted small-t">' + (S.useDemo ? "這局使用示範曲庫（歌名與歌詞都是示範文字，沒有原曲片段）。" : "這局的歌：" + esc(thNames) + (lib.count != null ? "，共 " + lib.count + " 首" + (lib.mine ? "，含你自己加的 " + lib.mine + " 首" : "") : "，讀取中…") + "。" + (lib.pending ? "另外有 " + lib.pending + " 首新歌正在查原曲片段，查到就會加進來（第一次大約需要 " + Math.ceil(lib.pending * 3.5 / 60) + " 分鐘，之後就不用再等）。" : "")) + "</div></div>";
     h += '<div class="card"><h2>麥克風測試</h2><div class="muted small-t">按下後唱六秒，確認系統聽得到旋律和歌詞。</div>';
     if (micTest && micTest.running) h += '<div class="meter"><i id="testLevel"></i></div><div class="heard" id="testText"></div><div class="muted small-t"><span class="rec-dot"></span>錄音中…</div>';
     else h += '<p><button class="btn small" data-a="micTest">開始測試</button></p>' + (micTest && micTest.result ? '<div class="heard">' + esc(micTest.result) + "</div>" : "");
@@ -599,6 +605,11 @@
     if (!b || b.disabled) return;
     var a = b.getAttribute("data-a"), id = b.getAttribute("data-id"), v = b.getAttribute("data-v");
     if (a === "setDemo") return send({ t: "settings", demo: v === "1" });
+    if (a === "setTheme") {
+      var curT = ((S.lib && S.lib.themes) || ["hot"]).slice(), j = curT.indexOf(v);
+      if (j >= 0) { if (curT.length === 1) return toast("至少要選一個主題"); curT.splice(j, 1); } else curT.push(v);
+      return send({ t: "settings", themes: curT.join(",") });
+    }
     if (a === "setCat") {
       var cur = ((S.lib && S.lib.cats) || ["zh"]).slice(), i = cur.indexOf(v);
       if (i >= 0) { if (cur.length === 1) return toast("至少要選一種語言"); cur.splice(i, 1); } else cur.push(v);

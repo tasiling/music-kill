@@ -90,6 +90,14 @@ with sync_playwright() as pw:
     a.click("[data-a=setCat][data-v=en]"); a.wait_for_timeout(1500)
     check("華語、西洋" in b.inner_text("#app") and b.inner_text("#app") != before, "音樂殺：加選西洋後歌數更新")
     a.click("[data-a=setCat][data-v=en]"); a.wait_for_timeout(800)
+    a.click("[data-a=setTheme][data-v=ktv]"); a.wait_for_timeout(1500)
+    txt = b.inner_text("#app")
+    check("KTV 熱門點歌" in txt, "主題：選了 KTV 熱門點歌，其他人看得到")
+    a.wait_for_timeout(6000)
+    check("正在查原曲片段" not in b.inner_text("#app"), "主題：新歌的試聽查完，歌數更新")
+    prev = db("GET", "previews") or {}
+    check(len(prev) >= 5, f"主題：查到的試聽存進資料庫（{len(prev)} 首）")
+    a.click("[data-a=setTheme][data-v=ktv]"); a.wait_for_timeout(800)
     a.click("[data-a=start]"); a.wait_for_selector(".hand", timeout=8000)
     check(a.locator(".hand .hc").count() >= 2, "音樂殺：開局有手牌")
     played = False

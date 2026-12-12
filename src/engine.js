@@ -1101,7 +1101,7 @@ class Room {
       hostId: this.hostId,
       me: pid,
       useDemo: this.useDemo,
-      lib: { cats: this.settings.cats || ["zh"], count: this.libInfo ? this.libInfo.count : null, mine: this.libInfo ? this.libInfo.mine : null },
+      lib: { cats: this.settings.cats || ["zh"], themes: this.settings.themes || ["hot"], count: this.libInfo ? this.libInfo.count : null, mine: this.libInfo ? this.libInfo.mine : null, pending: this.libInfo ? this.libInfo.pending || 0 : 0 },
       phase: this.phase,
       phaseName: PHASES[this.phase].name,
       answerSec: PHASES[this.phase].answerSec,

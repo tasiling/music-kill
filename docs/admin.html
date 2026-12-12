@@ -1509,7 +1509,7 @@ class Room {
       hostId: this.hostId,
       me: pid,
       useDemo: this.useDemo,
-      lib: { cats: this.settings.cats || ["zh"], count: this.libInfo ? this.libInfo.count : null, mine: this.libInfo ? this.libInfo.mine : null },
+      lib: { cats: this.settings.cats || ["zh"], themes: this.settings.themes || ["hot"], count: this.libInfo ? this.libInfo.count : null, mine: this.libInfo ? this.libInfo.mine : null, pending: this.libInfo ? this.libInfo.pending || 0 : 0 },
       phase: this.phase,
       phaseName: PHASES[this.phase].name,
       answerSec: PHASES[this.phase].answerSec,
@@ -1585,6 +1585,7 @@ if (typeof module !== "undefined") module.exports = { Room, GameError, demoSongs
           ".write": "auth != null && auth.uid === '" + uid + "'",
           "$id": { melody: { ".write": "(auth != null && auth.uid === '" + uid + "') || (!data.exists() && newData.isString() && newData.val().length < 20000)" } }
         },
+        previews: { ".read": true, "$id": { ".write": "!data.exists() && newData.isString() && newData.val().length < 600" } },
         melodies: { ".read": true, "$id": { ".write": "!data.exists() && newData.isString() && newData.val().length < 20000" } },
         rooms: { "$code": { ".read": "$code.matches(/^[0-9]{4}$/)", ".write": "$code.matches(/^[0-9]{4}$/)" } },
         clock: { "$id": { ".read": true, ".write": true } }

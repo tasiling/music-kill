@@ -108,6 +108,8 @@ Bun.serve({
       const term = u.searchParams.get("term") || "";
       const results = fakeSongs.map((s) => ({ ...s, previewUrl: u.origin + "/preview/" + s.trackId + ".m4a", artworkUrl100: "" }))
         .filter((s) => term.split(/\s+/).some((w) => w && (s.trackName + s.artistName).includes(w)));
+      // 補充歌單的歌：回一筆同名的結果（歌名和歌手都是搜尋字），讓測試能查到
+      if (!results.length && !/測試/.test(term)) results.push({ trackName: term, artistName: term, collectionName: term, trackId: 900, previewUrl: u.origin + "/preview/x.m4a", artworkUrl100: "" });
       return new Response(cb + "(" + JSON.stringify({ resultCount: results.length, results }) + ");", { headers: { "content-type": "text/javascript" } });
     }
     if (u.pathname.startsWith("/preview/")) {

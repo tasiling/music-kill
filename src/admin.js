@@ -43,6 +43,7 @@
           ".write": "auth != null && auth.uid === '" + uid + "'",
           "$id": { melody: { ".write": "(auth != null && auth.uid === '" + uid + "') || (!data.exists() && newData.isString() && newData.val().length < 20000)" } }
         },
+        previews: { ".read": true, "$id": { ".write": "!data.exists() && newData.isString() && newData.val().length < 600" } },
         melodies: { ".read": true, "$id": { ".write": "!data.exists() && newData.isString() && newData.val().length < 20000" } },
         rooms: { "$code": { ".read": "$code.matches(/^[0-9]{4}$/)", ".write": "$code.matches(/^[0-9]{4}$/)" } },
         clock: { "$id": { ".read": true, ".write": true } }
